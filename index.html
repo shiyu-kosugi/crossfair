@@ -34,7 +34,7 @@ header nav button{background:#3d2d6b;border-color:#5a4891;color:#fff}
 header nav .navl{background:#3d2d6b;border:1px solid #5a4891;color:#fff;border-radius:8px;padding:8px 14px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
 </style>
 <header><div class="wrap">
- <div><h1>クロスフェアー 練習盤</h1><p>第3次決闘マスターイベント「召喚士のチェス」— 1盤・2盤・4盤同時（転生あり）の練習用（12/12 訂正版ルール）</p></div>
+ <div><h1>クロスフェアー 練習盤</h1><p>第3次決闘マスターイベント「召喚士のチェス」— 1盤〜本番の全10盤（転生あり）の練習用（12/12 訂正版ルール）</p></div>
  <nav><a class="navl" href="kifu.html">AI対局・棋譜</a><button id="bOn">オンライン対戦</button><button id="bNew">新しいゲーム</button><button id="bUndo">1ターン戻す</button><button id="bRules">ルール早見表</button></nav>
 </div></header>
 
@@ -104,11 +104,18 @@ td.n{font-variant-numeric:tabular-nums;text-align:right}
 .big{font-size:22px;font-weight:900}
 #log{max-height:420px;overflow:auto;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card)}
 #log div{padding:2px 0;border-bottom:1px dashed var(--line)}
-#log .g{color:var(--mut)}#log .k{color:var(--acc);font-weight:700}#log .h{font-weight:900;margin-top:6px}
+#log .g{color:var(--mut)}#log.hidebg .bgl{display:none}#log .bgl{opacity:.7}
+#bgd summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+#minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:8px}
+.mc{font-size:13px}.mc .t{display:flex;justify-content:space-between;gap:4px;margin-bottom:3px}
+.mb{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));container-type:inline-size;border-left:1px solid var(--line);border-top:1px solid var(--line)}
+.mb span{aspect-ratio:1;display:grid;place-items:center;font:900 8cqw/1 "Zen Old Mincho",serif;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--cell)}
+.mb .z0{background:var(--z0)}.mb .z1{background:var(--z1)}.mb .mn{background:var(--mine)}.mb .p0{color:var(--p0)}.mb .p1{color:var(--p1)}#log .k{color:var(--acc);font-weight:700}#log .h{font-weight:900;margin-top:6px}
 </style>
 <section><div class="wrap two">
- <div><h2>勝ち点（今終わったら）</h2><div id="rank"></div><div class="scroll" id="btab" style="margin-top:12px"></div></div>
- <div><h2>ログ</h2><div id="log"></div></div>
+ <div><h2>勝ち点（今終わったら）</h2><div id="rank"></div><div class="scroll" id="btab" style="margin-top:12px"></div>
+  <details id="bgd" style="margin-top:14px"><summary>裏の盤を見る（CPU同士の盤）</summary><div id="minis"></div></details></div>
+ <div><h2>ログ</h2><label class="note" id="bglab" style="display:flex;gap:6px;align-items:center;min-height:32px"><input type="checkbox" id="bgLog"> 裏の盤のログも表示</label><div id="log" class="hidebg"></div></div>
 </div></section>
 
 <style>
@@ -174,7 +181,9 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
   <label><input type="radio" name="lv" value="2"><span><b>つよい</b><small>3手先まで読む</small></span></label>
   <label><input type="radio" name="lv" value="3"><span><b>超つよい</b><small>時間いっぱい深く読み、取り合いは最後まで。召喚も先を読んで選ぶ</small></span></label>
   <label><input type="radio" name="lv" value="4"><span><b>最強</b><small>局面を記憶してさらに深く読む。残りターンから霊石の勝負を逆算し、移動と召喚をまとめて考える（1盤2秒）</small></span></label></div></div>
- <div class="fr"><span>盤の数</span><select id="fN"><option value="4" selected>4盤同時（本番と同じ組み合わせ）</option><option value="2">2盤同時（転生あり）</option><option value="1">1盤（1対1）</option></select></div>
+ <div class="fr"><span>盤の数</span><select id="fN"><option value="10" selected>10盤（本番の全盤・他の盤はCPUが裏で進行）</option><option value="4">4盤同時（本番と同じ組み合わせ）</option><option value="2">2盤同時（転生あり）</option><option value="1">1盤（1対1）</option></select></div>
+ <p class="note r10">本番の対戦表①〜⑩をすべて進めます。画面に出るのは人間が担当する国の盤だけで、残りの盤はCPU同士が裏で指します。A国の盤は① A対B・⑤ E対A・⑥ A対C・⑨ D対A です。</p>
+ <div class="fr r10"><span>裏の盤のCPU</span><select id="fBg"><option value="fast" selected>速い（「ふつう」相当で計算）</option><option value="same">選んだ強さと同じ（1フェイズに時間がかかる）</option></select></div>
  <p class="note r4">本番の対戦表のうちA国が出る4盤です：盤① A対B（A先手）、盤⑤ E対A（A後手）、盤⑥ A対C（A先手）、盤⑨ D対A（A後手）。毎ターン2盤ずつ手番が来ます。</p>
  <div class="fr r2"><span>盤②の相手</span><select id="fOpp"><option value="C">別の国（C国）</option><option value="B">同じ国（B国）</option></select></div>
  <div class="fr r12"><span>盤①のA国</span><select id="fS0"><option value="0">先手（左・青）</option><option value="1">後手（右・赤）</option></select></div>
@@ -279,7 +288,9 @@ function cpuDeep(b,s,ms_=1300){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=perfor
   best=cb;const rest=sc.sort((x,y)=>y[1]-x[1]).map(x=>x[0]);order=rest.concat(order.filter(m=>!rest.includes(m)));
   if(cs>BIG/2)break}
  return best}
-function cpuMove(b,s){const lv=S.cfg.lv;if(lv>=4){const Pn=xplan(b,s,S.turn,S.cfg.rounds*2,C(b.pl[s]).st,2000,S.turn<=6);XPL[b.id]={turn:S.turn,a:Pn.a};return Pn.m}if(lv>=3)return cpuDeep(b,s);
+function isBg(b){return S&&S.cfg&&S.cfg.n===10&&!!S.cs&&!b.pl.some(c=>C(c).human)}
+function bLv(b){if(!S.cfg||S.cfg.n!==10||S.cfg.bg==='same')return S.cfg.lv;return isBg(b)?Math.min(1,S.cfg.lv):S.cfg.lv}
+function cpuMove(b,s){const lv=bLv(b);if(lv>=4){const Pn=xplan(b,s,S.turn,S.cfg.rounds*2,C(b.pl[s]).st,2000,S.turn<=6);XPL[b.id]={turn:S.turn,a:Pn.a};return Pn.m}if(lv>=3)return cpuDeep(b,s);
  const depth=[1,2,3][lv],noise=[1.4,.3,.06][lv],cd=codes(b),dec=!!b.king;SPX=b.sp;
  const ms=gen(cd,s);ms.sort((x,y)=>ord(cd[y[1]])-ord(cd[x[1]]));let best=null,bs=-Infinity;
  for(const m of[...ms,null]){let sc;
@@ -395,7 +406,7 @@ function standings(){const rows=S.cs.map(c=>({id:c.id,pt:0,cum:0,beat:{}}));cons
  rows.forEach((r,k)=>{const p=rows[k-1];r.rank=p&&p.pt===r.pt&&p.h2h===r.h2h&&p.cum===r.cum?p.rank:k+1});return rows}
 
 /* ---------- flow ---------- */
-function addLog(t,c=''){S.log.unshift({t,c});if(S.log.length>600)S.log.length=600}
+function addLog(t,c='',b=null){if(b&&isBg(b))c=(c?c+' ':'')+'bgl';S.log.unshift({t,c});if(S.log.length>600)S.log.length=600}
 const snap=()=>JSON.stringify({...S,log:[]});
 function save(){if(ON)return;try{localStorage.setItem('xfair-v6',JSON.stringify({S,H:HIST.slice(-100)}))}catch(e){}}
 function newGame(cfg){stopTimer();
@@ -429,12 +440,12 @@ if(ON&&!ON.ready)return;
 function resolve(delay){busy=true;render();const s0=S;setTimeout(()=>{if(S!==s0||(ON&&!ON.ready))return;busy=false;S.phase==='move'?resolveMoves():resolveActs()},delay)}
 function resolveMoves(){const s=aSide();
  for(const b of S.bs){const cid=b.pl[s];const m=C(cid).human?(S.plans[cid]||{})[b.id]:cpuMove(b,s);
-  if(!m){addLog(`${b.name} ${cid}国：移動なし`,'g');continue}const[a,t]=m;
-  if(!b.cells[a]||b.cells[a].s!==s||!legalFrom(b,a).includes(t)){addLog(`${b.name} ${cid}国：移動が不正のため無効`,'k');continue}
+  if(!m){addLog(`${b.name} ${cid}国：移動なし`,'g',b);continue}const[a,t]=m;
+  if(!b.cells[a]||b.cells[a].s!==s||!legalFrom(b,a).includes(t)){addLog(`${b.name} ${cid}国：移動が不正のため無効`,'k',b);continue}
   const p=b.cells[a],q=b.cells[t];let tx=`${b.name} ${cid}国：${nm(p.t)} ${sqName(a)}→${sqName(t)}`,c='';
   if(q){tx+=`（${nm(q.t)}を取った）`;if(q.t==='K'&&!b.king){b.king={by:s,turn:S.turn};tx+=` ★霊王を取り、${cid}国の勝利が確定`;c='k'}}
   b.cells[t]=p;b.cells[a]=null;if(p.t==='P'&&inZone(t,1-s)){p.t='Q';tx+='（覚醒→神将）'}
-  S.last[b.id]={f:a,t,turn:S.turn};addLog(tx,c)}
+  S.last[b.id]={f:a,t,turn:S.turn};addLog(tx,c,b)}
  S.phase='action';save();startPhase()}
 function need(b,s){if(b.king)return-99;let d=0,mo=0;
  b.cells.forEach(p=>{if(p)d+=(p.s===s?-1:1)*val(p.t)});
@@ -454,8 +465,8 @@ function cpuActs(cid){const acts={},used=new Set();let bud=C(cid).st;
     const free=c.b.king||surplus(c.b,c.b.pl.indexOf(cid))-val(c.p.t)>3;
     if(free&&squares(b,s,c.p.t).length&&(!src||val(c.p.t)>val(src.p.t)))src=c}
    if(src){used.add(src.p.id);acts[b.id]={k:'re',pid:src.p.id,sq:pickSq(b,s,squares(b,s,src.p.t))};continue}}
-  if(S.cfg.lv>=4){const pl=XPL[b.id];if(pl&&pl.turn===S.turn){const a=pl.a;if(!a)continue;const t=a.k==='sp'?'Q':a.t;if(okSq(b,s,t,a.sq)&&(a.k==='sp'?canSp(b,s):cost(t)<=bud)){if(a.k==='sum')bud-=cost(t);acts[b.id]=a;continue}}}
-  if(S.cfg.lv>=3){const bsm=bestSummon(b,s,bud);if(bsm){bud-=cost(bsm.t);acts[b.id]=bsm}continue}
+  if(bLv(b)>=4){const pl=XPL[b.id];if(pl&&pl.turn===S.turn){const a=pl.a;if(!a)continue;const t=a.k==='sp'?'Q':a.t;if(okSq(b,s,t,a.sq)&&(a.k==='sp'?canSp(b,s):cost(t)<=bud)){if(a.k==='sum')bud-=cost(t);acts[b.id]=a;continue}}}
+  if(bLv(b)>=3){const bsm=bestSummon(b,s,bud);if(bsm){bud-=cost(bsm.t);acts[b.id]=bsm}continue}
   let t=bud>=10?'R':bud>=9?'B':bud>=6?'G':bud>=5?'S':null;
   if(t&&t!=='R'&&n<1&&Math.random()<.35)t=null;
   if(!t&&bud>=2&&Math.random()<.3)t='P';
@@ -466,7 +477,7 @@ function resolveActs(){
  for(const c of S.cs){const cid=c.id,ent=Object.entries(plans[cid]).filter(([,a])=>a&&a.k);const cnt={};
   ent.forEach(([,a])=>{if(a.k==='re')cnt[a.pid]=(cnt[a.pid]||0)+1});
   let ok=[];
-  for(const[bid,a]of ent){const b=S.bs[bid],s=b.pl.indexOf(cid),f=w=>addLog(`${b.name} ${cid}国：${w}`,'k');
+  for(const[bid,a]of ent){const b=S.bs[bid],s=b.pl.indexOf(cid),f=w=>addLog(`${b.name} ${cid}国：${w}`,'k',b);
    if(b.pl[aSide()]!==cid){f('手番でない盤のアクションは無効');continue}
    if(zoneFull(b,s)){f('召喚エリアが満杯のため失敗');continue}
    let t=a.k==='sum'?a.t:a.k==='sp'?'Q':null;
@@ -479,10 +490,10 @@ function resolveActs(){
   const tot=ok.reduce((z,[,,a])=>z+(a.k==='sum'?cost(a.t):0),0);
   if(tot>c.st){addLog(`${cid}国：召喚の合計（${tot}）が保有霊石（${c.st}）を超えたため、このターンの召喚はすべて失敗`,'k');ok=ok.filter(([,,a])=>a.k!=='sum')}
   for(const[b,s,a]of ok){
-   if(a.k==='sum'){c.st-=cost(a.t);b.cells[a.sq]={t:a.t,s,id:S.nid++};addLog(`${b.name} ${cid}国：${nm(a.t)}を${sqName(a.sq)}に召喚（霊石−${cost(a.t)}）`)}
-   else if(a.k==='sp'){b.sp[s]=true;b.cells[a.sq]={t:'Q',s,id:S.nid++};addLog(`${b.name} ${cid}国：神将を${sqName(a.sq)}に特殊召喚`)}
+   if(a.k==='sum'){c.st-=cost(a.t);b.cells[a.sq]={t:a.t,s,id:S.nid++};addLog(`${b.name} ${cid}国：${nm(a.t)}を${sqName(a.sq)}に召喚（霊石−${cost(a.t)}）`,'',b)}
+   else if(a.k==='sp'){b.sp[s]=true;b.cells[a.sq]={t:'Q',s,id:S.nid++};addLog(`${b.name} ${cid}国：神将を${sqName(a.sq)}に特殊召喚`,'',b)}
    else{const L=findPiece(a.pid);L.b.cells[L.i]=null;L.p.s=s;b.cells[a.sq]=L.p;S.last[L.b.id]={...(S.last[L.b.id]||{}),r:L.i,turn:S.turn};
-    addLog(`${b.name} ${cid}国：${L.b.name}の${nm(L.p.t)}（${sqName(L.i)}）を${sqName(a.sq)}へ転生`)}
+    addLog(`${b.name} ${cid}国：${L.b.name}の${nm(L.p.t)}（${sqName(L.i)}）を${sqName(a.sq)}へ転生`,'',b)}
    S.last[b.id]={...(S.last[b.id]||{}),s:a.sq,turn:S.turn}}}
  if(S.turn>=S.cfg.rounds*2){S.over=true;S.ctrl=null;S.queue=[];stopTimer();addLog('ゲーム終了','h');save();render();showEnd();if(ON&&ON.role==='host'){pub();NET.update(base()+'/meta',{status:'over'})}return}
  S.turn++;beginTurn()}
@@ -508,8 +519,9 @@ function myCid(){let c=null;try{c=localStorage.getItem('xf-cid')}catch(e){}
 async function roomId(w){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('crossfair|'+w.trim().normalize('NFKC')));
  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,32)}
 const P4=[[['A','B'],0],[['E','A'],4],[['A','C'],5],[['D','A'],8]];
-function pairsOf(cfg){if(cfg.n===4)return P4.map(x=>x[0]);const p1=cfg.s0?['B','A']:['A','B'],o=cfg.n===2?cfg.opp:null,p2=o&&(cfg.s1?[o,'A']:['A',o]);return cfg.n===2?[p1,p2]:[p1]}
-const namesOf=cfg=>cfg.n===4?P4.map(x=>'盤'+BN[x[1]]):pairsOf(cfg).map((p,k)=>'盤'+BN[k]);
+const P10=[['A','B'],['B','C'],['C','D'],['D','E'],['E','A'],['A','C'],['B','D'],['C','E'],['D','A'],['E','B']];
+function pairsOf(cfg){if(cfg.n===10)return P10.map(p=>[...p]);if(cfg.n===4)return P4.map(x=>x[0]);const p1=cfg.s0?['B','A']:['A','B'],o=cfg.n===2?cfg.opp:null,p2=o&&(cfg.s1?[o,'A']:['A',o]);return cfg.n===2?[p1,p2]:[p1]}
+const namesOf=cfg=>cfg.n===10?P10.map((p,k)=>'盤'+BN[k]):cfg.n===4?P4.map(x=>'盤'+BN[x[1]]):pairsOf(cfg).map((p,k)=>'盤'+BN[k]);
 const idsOf=cfg=>[...new Set(pairsOf(cfg).flat())].sort();
 const base=()=>`rooms/${ON.id}`;
 async function enterRoom(word,make,cfg,me){const msg=t=>{$('#oMsg').textContent=t};
@@ -547,7 +559,7 @@ function onMeta(){if(!ON||!ON.meta)return;const st=ON.meta.status;
  if(st==='lobby'){renderLobby();$('#ovLobby').classList.add('show')}
  else{$('#ovLobby').classList.remove('show');if(ON.role==='guest'&&!ON.me){leaveOnline();$('#oMsg').textContent='この部屋の対戦は始まっていて、あなたの席がありません。';$('#ovOn').classList.add('show')}}}
 function renderLobby(){const m=ON.meta,cfg=m.cfg,host=ON.role==='host';
- const nmz=namesOf(cfg),pairs=pairsOf(cfg).map((p,k)=>`${nmz[k]} ${p[0]}国（先手）vs ${p[1]}国（後手）`).join('／');
+ const nmz=namesOf(cfg),pairs=cfg.n===10?'本番の全10盤（対戦表どおり）・空いた国と、人間のいない盤はCPU':pairsOf(cfg).map((p,k)=>`${nmz[k]} ${p[0]}国（先手）vs ${p[1]}国（後手）`).join('／');
  const seats=idsOf(cfg).map(c=>{const who=ON.seats[c];const lab=who?(who===ON.cid?'<span class="me">あなた</span>':(who===m.hostId?'部屋主':'参加中')):'空き（開始時はCPU）';
   const btn=!host&&!ON.me&&!who?`<button data-seat="${c}" class="go">この国で参加</button>`:'';
   return `<div class="seat"><span><b>${c}国</b>　${lab}</span>${btn}</div>`}).join('');
@@ -581,7 +593,7 @@ function sendPlan(plan){const key=S.pkey,me=S.ctrl;ON.sent=true;S.ctrl=null;
 function alertBar(t){$('#barIn').insertAdjacentHTML('beforeend',`<span class="warn">${esc(t)}</span>`)}
 function loadLocal(){S=null;HIST=[];try{const d=JSON.parse(localStorage.getItem('xfair-v6')||'null');if(d&&d.S&&d.S.bs){S=d.S;HIST=d.H||[]}}catch(e){S=null}
  if(S){if(S.over){render();showEnd()}else if(S.queue&&S.queue.length)nextInput();else{S.ctrl=null;render();resolve(200)}}
- else newGame({n:4,opp:'C',s0:0,s1:1,hum:{A:1},lv:1,rounds:20,timer:false})}
+ else newGame({n:10,bg:'fast',opp:'C',s0:0,s1:1,hum:{A:1},lv:1,rounds:20,timer:false})}
 
 /* ---------- UI ---------- */
 const view=()=>ON&&ON.me?ON.me:S.ctrl||humans()[0];
@@ -641,7 +653,11 @@ function renderBoards(){const v=view(),s=aSide(),list=myBoards(v);
    ${boardHTML(b,{act,side:ms})}
    <div class="bh" style="margin:6px 0 0"><span class="res">霊石累積 ${b.pl[0]} ${b.cum[0]} ： ${b.pl[1]} ${b.cum[1]}${b.sp[ms]?'／特殊召喚 使用済み':''}</span><span class="res">今終わったら ${resTxt(b)}</span></div>
    ${panel(b,ms,act)}</div>`}).join('')}
-function renderSide(){const R=standings();
+function miniHTML(b){let h='<div class="mb">';for(let i=0;i<N;i++){const p=b.cells[i],c=i%COLS;h+=`<span class="${MINES.includes(i)?'mn':c<=1?'z0':c>=7?'z1':''}">${p?`<b class="p${p.s}">${ch(p.t)}</b>`:''}</span>`}return h+'</div>'}
+function renderBg(){const v=view(),others=S.bs.filter(b=>!b.pl.includes(v));$('#bgd').style.display=others.length?'':'none';$('#bglab').style.display=S.bs.some(isBg)?'flex':'none';
+ if(!others.length||!$('#bgd').open)return;
+ $('#minis').innerHTML=others.map(b=>`<div class="mc"><div class="t"><b>${b.name} <span class="c0">${b.pl[0]}</span>–<span class="c1">${b.pl[1]}</span></b><span>${b.cum[0]}:${b.cum[1]}${b.king?' ★':''}</span></div>${miniHTML(b)}</div>`).join('')}
+function renderSide(){const R=standings();renderBg();
  $('#rank').innerHTML=`<table><thead><tr><th>順位</th><th>国</th><th>勝ち点</th><th>霊石累積</th><th>保有</th></tr></thead><tbody>${R.map(r=>`<tr><td class="big">${r.rank}</td><td><b>${cl(r.id)}</b></td><td class="n big">${r.pt}</td><td class="n">${r.cum}</td><td class="n">${C(r.id).st}</td></tr>`).join('')}</tbody></table>`;
  $('#btab').innerHTML=`<table><thead><tr><th>盤</th><th>先手</th><th>後手</th><th>霊石累積</th><th>判定</th></tr></thead><tbody>${S.bs.map(b=>`<tr><td>${b.name}</td><td class="c0">${b.pl[0]}</td><td class="c1">${b.pl[1]}</td><td>${b.cum[0]} : ${b.cum[1]}</td><td>${resTxt(b)}</td></tr>`).join('')}</tbody></table>`;
  $('#log').innerHTML=S.log.map(l=>`<div class="${l.c}">${l.t}</div>`).join('')}
@@ -672,6 +688,8 @@ $('#bar').addEventListener('click',e=>{if(e.target.closest('#bLv'))return openSe
  submit()});
 $('#hGo').onclick=()=>{$('#ovHand').classList.remove('show');startTimer();render()};
 $('#bUndo').onclick=undo;
+$('#bgd').addEventListener('toggle',()=>renderBg());
+$('#bgLog').onchange=e=>$('#log').classList.toggle('hidebg',!e.target.checked);
 function openOn(){$('#oMsg').textContent='';$('#oNow').innerHTML=ON?`<p>いまの部屋：<b>${esc(ON.word)}</b>（${ON.me||'—'}国${ON.role==='host'?'・部屋主':''}）</p><div class="seg"><button id="oLeave">部屋を抜ける</button>${ON.role==='host'?'<button id="oKill">部屋を閉じる（全員終了）</button>':''}</div><p class="note">${ON.role==='host'?'抜けても、同じ合言葉で入り直せば続きから再開できます。部屋主が抜けている間は対戦が止まります。':'抜けても、同じ合言葉で入り直せば自分の国に戻れます。'}</p>`:'';$('#ovOn').classList.add('show');$('#oWord').focus()}
 $('#bOn').onclick=openOn;$('#oClose').onclick=()=>$('#ovOn').classList.remove('show');
 $('#ovOn').addEventListener('click',e=>{if(e.target.id==='oLeave'){leaveOnline();$('#ovOn').classList.remove('show')}
@@ -684,26 +702,26 @@ $('#ovLobby').addEventListener('click',e=>{const b=e.target.closest('button');if
  if(b.id==='lbClose'){NET.set(base(),null);leaveOnline();return}
  if(b.id==='lbLeave'){const me=ON.me,id=base(),c=ON.cid;NET.set(`${id}/joins/${c}`,null);if(me)NET.set(`${id}/seats/${me}`,null);leaveOnline()}});
 $('#bRules').onclick=()=>$('#rules').scrollIntoView({behavior:'smooth'});
-function ids(){const n=+$('#fN').value;return n===4?[...'ABCDE']:n===2&&$('#fOpp').value==='C'?['A','B','C']:['A','B']}
+function ids(){const n=+$('#fN').value;return n===10||n===4?[...'ABCDE']:n===2&&$('#fOpp').value==='C'?['A','B','C']:['A','B']}
 function drawHum(h){$('#fHum').innerHTML=ids().map(id=>`<label><input type="checkbox" value="${id}" ${h[id]?'checked':''}> ${id}国</label>`).join('');
  const pv=$('#fMe2').value||'A';$('#fMe2').innerHTML=ids().map(id=>`<option value="${id}" ${id===pv?'selected':''}>${id}国</option>`).join('');
- const nv=$('#fN').value;document.querySelectorAll('.r2').forEach(el=>el.style.display=nv==='2'?'':'none');document.querySelectorAll('.r12').forEach(el=>el.style.display=nv==='4'?'none':'');document.querySelectorAll('.r4').forEach(el=>el.style.display=nv==='4'?'':'none')}
+ const nv=$('#fN').value;document.querySelectorAll('.r2').forEach(el=>el.style.display=nv==='2'?'':'none');document.querySelectorAll('.r12').forEach(el=>el.style.display=nv==='4'||nv==='10'?'none':'');document.querySelectorAll('.r4').forEach(el=>el.style.display=nv==='4'?'':'none');document.querySelectorAll('.r10').forEach(el=>el.style.display=nv==='10'?'':'none');if(nv==='10')document.querySelectorAll('.r12').forEach(el=>el.style.display='none')}
 $('#fN').onchange=$('#fOpp').onchange=()=>{const h={};document.querySelectorAll('#fHum input:checked').forEach(c=>h[c.value]=1);drawHum(h)};
 let PEND=null,SETON=false;
 function openSet(online){SETON=online===true;$('#setT').textContent=SETON?`部屋の設定（合言葉：${PEND}）`:'ゲームの設定';$('#fGo').textContent=SETON?'部屋を作る':'この設定で開始';
  ['rowHum','noteHum'].forEach(i=>$('#'+i).style.display=SETON?'none':'');['rowMe2','noteMe2'].forEach(i=>$('#'+i).style.display=SETON?'':'none');
- if(S){const c=S.cfg;$('#fN').value=c.n;$('#fOpp').value=c.opp;$('#fS0').value=c.s0;$('#fS1').value=c.s1;document.querySelector(`input[name=lv][value="${c.lv}"]`).checked=true;$('#fRounds').value=c.rounds;$('#fTimer').value=c.timer?1:0}
+ if(S){const c=S.cfg;$('#fN').value=c.n;$('#fOpp').value=c.opp;$('#fS0').value=c.s0;$('#fS1').value=c.s1;document.querySelector(`input[name=lv][value="${c.lv}"]`).checked=true;$('#fRounds').value=c.rounds;$('#fTimer').value=c.timer?1:0;$('#fBg').value=c.bg||'fast'}
  drawHum(S?S.cfg.hum:{A:1});$('#ovSet').classList.add('show')}
 $('#bNew').onclick=openSet;$('#eNew').onclick=()=>{$('#ovEnd').classList.remove('show');openSet()};
 $('#eClose').onclick=()=>$('#ovEnd').classList.remove('show');
 $('#fCancel').onclick=()=>$('#ovSet').classList.remove('show');
 $('#fGo').onclick=async()=>{
- if(SETON){const cfg={n:+$('#fN').value,opp:$('#fOpp').value,s0:+$('#fS0').value,s1:+$('#fS1').value,hum:{},lv:+document.querySelector('input[name=lv]:checked').value,rounds:Math.max(1,Math.min(200,+$('#fRounds').value||20)),timer:$('#fTimer').value==='1'};
+ if(SETON){const cfg={n:+$('#fN').value,bg:$('#fBg').value,opp:$('#fOpp').value,s0:+$('#fS0').value,s1:+$('#fS1').value,hum:{},lv:+document.querySelector('input[name=lv]:checked').value,rounds:Math.max(1,Math.min(200,+$('#fRounds').value||20)),timer:$('#fTimer').value==='1'};
   $('#ovSet').classList.remove('show');$('#ovOn').classList.add('show');$('#oWord').value=PEND;const ok=await enterRoom(PEND,true,cfg,$('#fMe2').value);if(ok)$('#ovOn').classList.remove('show');return}
  if(ON)leaveOnline(true);
  const hum={};document.querySelectorAll('#fHum input:checked').forEach(c=>hum[c.value]=1);if(!Object.keys(hum).length)hum.A=1;
  $('#ovSet').classList.remove('show');$('#ovHand').classList.remove('show');busy=false;
- newGame({n:+$('#fN').value,opp:$('#fOpp').value,s0:+$('#fS0').value,s1:+$('#fS1').value,hum,lv:+document.querySelector('input[name=lv]:checked').value,rounds:Math.max(1,Math.min(200,+$('#fRounds').value||20)),timer:$('#fTimer').value==='1'})};
+ newGame({n:+$('#fN').value,bg:$('#fBg').value,opp:$('#fOpp').value,s0:+$('#fS0').value,s1:+$('#fS1').value,hum,lv:+document.querySelector('input[name=lv]:checked').value,rounds:Math.max(1,Math.min(200,+$('#fRounds').value||20)),timer:$('#fTimer').value==='1'})};
 
 $('#mvs').innerHTML='PNRBSGQK'.split('').map(t=>{const[sl,vs]=MV[t],m={};
  for(const[f,l]of vs){m[(2+l)*5+2+f]=1;if(sl&&Math.abs(f)<2&&Math.abs(l)<2)m[(2+2*l)*5+2+2*f]=1}

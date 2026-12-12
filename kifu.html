@@ -197,7 +197,9 @@ function cpuDeep(b,s,ms_=1300){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=perfor
   best=cb;LASTEV={v:cs,d};LASTSC=sc.slice();const rest=sc.sort((x,y)=>y[1]-x[1]).map(x=>x[0]);order=rest.concat(order.filter(m=>!rest.includes(m)));
   if(cs>BIG/2)break}
  return best}
-function cpuMove(b,s){const lv=S.cfg.lv;if(lv>=4){const Pn=xplan(b,s,S.turn,S.cfg.rounds*2,C(b.pl[s]).st,2000,S.turn<=6);XPL[b.id]={turn:S.turn,a:Pn.a};return Pn.m}if(lv>=3)return cpuDeep(b,s);
+function isBg(b){return S&&S.cfg&&S.cfg.n===10&&!!S.cs&&!b.pl.some(c=>C(c).human)}
+function bLv(b){if(!S.cfg||S.cfg.n!==10||S.cfg.bg==='same')return S.cfg.lv;return isBg(b)?Math.min(1,S.cfg.lv):S.cfg.lv}
+function cpuMove(b,s){const lv=bLv(b);if(lv>=4){const Pn=xplan(b,s,S.turn,S.cfg.rounds*2,C(b.pl[s]).st,2000,S.turn<=6);XPL[b.id]={turn:S.turn,a:Pn.a};return Pn.m}if(lv>=3)return cpuDeep(b,s);
  const depth=[1,2,3][lv],noise=[1.4,.3,.06][lv],cd=codes(b),dec=!!b.king;SPX=b.sp;
  const ms=gen(cd,s);ms.sort((x,y)=>ord(cd[y[1]])-ord(cd[x[1]]));let best=null,bs=-Infinity;
  for(const m of[...ms,null]){let sc;
