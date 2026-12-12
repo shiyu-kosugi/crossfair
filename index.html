@@ -145,21 +145,32 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
 .hs label{border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:flex;gap:6px;align-items:center}
 .act{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 .go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:900}
+.lvp{margin:4px 0 14px}
+.lvs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.lvs label{cursor:pointer}.lvs input{position:absolute;opacity:0}
+.lvs span{display:grid;gap:2px;border:2px solid var(--line);border-radius:10px;padding:10px;min-height:76px;background:var(--card)}
+.lvs small{font-size:12px;color:var(--mut);line-height:1.35}
+.lvs input:checked+span{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+.lvs input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.lvc{min-height:36px;padding:2px 12px;font-size:14px}
 </style>
 <div class="ov" id="ovSet"><div class="dlg">
- <h3>新しいゲーム</h3>
+ <h3>ゲームの設定</h3>
+ <div class="lvp"><b>CPUの強さ</b><div class="lvs" id="fLv">
+  <label><input type="radio" name="lv" value="0"><span><b>やさしい</b><small>1手だけ読む。ミスも多い</small></span></label>
+  <label><input type="radio" name="lv" value="1" checked><span><b>ふつう</b><small>相手の返し手まで読む</small></span></label>
+  <label><input type="radio" name="lv" value="2"><span><b>つよい</b><small>3手先まで読む</small></span></label></div></div>
  <div class="fr"><span>盤の数</span><select id="fN"><option value="2">2盤同時（転生あり）</option><option value="1">1盤（1対1）</option></select></div>
  <div class="fr r2"><span>盤②の相手</span><select id="fOpp"><option value="C">別の国（C国）</option><option value="B">同じ国（B国）</option></select></div>
  <div class="fr"><span>盤①のA国</span><select id="fS0"><option value="0">先手（左・青）</option><option value="1">後手（右・赤）</option></select></div>
- <div class="fr r2"><span>盤②のA国</span><select id="fS1"><option value="0">先手（左・青）</option><option value="1" selected>後手（右・赤）</option></select></div>
- <p class="note r2">本番では各国が4盤のうち2盤で先手、2盤で後手です。先手と後手を混ぜると毎ターンどちらかの盤が手番になり、両方先手にすると2盤を同時に指すことになります。</p>
+ <div class="fr r2"><span>盤②のA国</span><select id="fS1"><option value="0" selected>先手（左・青）</option><option value="1">後手（右・赤）</option></select></div>
+ <p class="note r2">手番の盤ごとに1駒ずつ動かせます。両方先手（または両方後手）なら、手番のたびに2盤を同時に指します。先手と後手を混ぜると、毎ターン片方の盤だけが手番になります。本番は4盤のうち2盤が先手、2盤が後手で、毎ターン2盤を同時に指します。</p>
  <div class="fr"><span>人間が担当</span><div class="hs" id="fHum"></div></div>
  <p class="note">チェックしない国はCPUです。2国以上にチェックすると、同じ画面で交代して入力します。</p>
- <div class="fr"><span>CPUの強さ</span><select id="fLv"><option value="0">やさしい</option><option value="1" selected>ふつう</option><option value="2">つよい</option></select></div>
  <div class="fr"><span>ラウンド数</span><input id="fRounds" type="number" min="1" max="200" value="20"></div>
  <p class="note">1ラウンド＝先手ターン＋後手ターン。本番は約6時間。</p>
  <div class="fr"><span>制限時間</span><select id="fTimer"><option value="0">なし</option><option value="1">本番どおり（移動5分・アクション3分）</option></select></div>
- <div class="act"><button id="fCancel">キャンセル</button><button class="go" id="fGo">開始</button></div>
+ <div class="act"><button id="fCancel">キャンセル</button><button class="go" id="fGo">この設定で開始</button></div>
 </div></div>
 <div class="ov" id="ovHand"><div class="dlg"><h3 id="hT"></h3><p>他の国の担当者は画面を見ないでください。</p><div class="act"><button class="go" id="hGo">入力を始める</button></div></div></div>
 <div class="ov" id="ovEnd"><div class="dlg"><h3>ゲーム終了</h3><div id="endIn"></div><div class="act"><button id="eClose">盤面を見る</button><button class="go" id="eNew">新しいゲーム</button></div></div></div>
@@ -239,7 +250,7 @@ function standings(){const rows=S.cs.map(c=>({id:c.id,pt:0,cum:0,beat:{}}));cons
 /* ---------- flow ---------- */
 function addLog(t,c=''){S.log.unshift({t,c});if(S.log.length>600)S.log.length=600}
 const snap=()=>JSON.stringify({...S,log:[]});
-function save(){try{localStorage.setItem('xfair-v3',JSON.stringify({S,H:HIST.slice(-100)}))}catch(e){}}
+function save(){try{localStorage.setItem('xfair-v4',JSON.stringify({S,H:HIST.slice(-100)}))}catch(e){}}
 function newGame(cfg){stopTimer();
  const p1=cfg.s0?['B','A']:['A','B'],o=cfg.n===2?cfg.opp:null,p2=o&&(cfg.s1?[o,'A']:['A',o]);
  const pairs=cfg.n===2?[p1,p2]:[p1],ids=[...new Set(pairs.flat())].sort();
@@ -340,7 +351,7 @@ function renderBar(){const v=view(),s=aSide(),ph=S.over?'終了':busy?'処理中
   const ids=Object.values(P.ac).filter(a=>a&&a.k==='re'&&a.pid!=null).map(a=>a.pid);if(new Set(ids).size<ids.length)w+=' <span class="warn">同じ駒を2盤で転生指定（両方失敗）</span>'}
  const act=S.ctrl?actBoards(S.ctrl).map(b=>b.name).join('・'):'';
  $('#barIn').innerHTML=`<span class="tn">ターン ${Math.min(S.turn,S.cfg.rounds*2)} / ${S.cfg.rounds*2}</span><span>${SN[s]}ターン</span><span class="ph">${ph}</span>
-  ${S.ctrl?`<span>入力中：<b>${S.ctrl}国</b>（手番：${act}）</span>`:''}<span class="tm" id="tm"></span>${w}
+  ${S.ctrl?`<span>入力中：<b>${S.ctrl}国</b>（手番：${act}）</span>`:''}<span class="tm" id="tm"></span>${S.cs.some(c=>!c.human)?`<button class="lvc" id="bLv">CPU：${['やさしい','ふつう','つよい'][S.cfg.lv]}</button>`:''}${w}
   <button id="bSub" ${!S.ctrl||busy||S.over?'disabled':''}>${S.phase==='move'?'移動を提出':'アクションを提出'}</button>
   <div class="stones">${S.cs.map(c=>`<span class="${c.id===v?'me':''}"><b>${cl(c.id)}</b> 霊石 ${c.st}</span>`).join('')}</div>`;drawTimer()}
 function boardHTML(b,o){const L=S.last[b.id],lm=L&&L.turn>=S.turn-1?L:null;
@@ -363,10 +374,10 @@ function boardHTML(b,o){const L=S.last[b.id],lm=L&&L.turn>=S.turn-1?L:null;
  return h+'</div>'}
 function resTxt(b){const r=result(b);return `${b.pl[r.w]}国の勝ち（${['','霊王','霊石','後手'][r.c]}・${r.pt}点）${b.king?' 確定':''}`}
 function panel(b,s,act){if(S.over)return'';
- if(!act)return `<div class="ap note">${S.ctrl&&!busy?`${b.pl[aSide()]}国（${SN[aSide()]}）の手番。この盤の駒も、もう一方の盤のアクションで転生に使えます。`:''}</div>`;
+ if(!act)return `<div class="ap note">${S.ctrl&&!busy?`この盤は${b.pl[aSide()]}国（${SN[aSide()]}）の手番なので動かせません。ただし、この盤の駒は、もう一方の盤のアクションで転生に使えます。`:''}</div>`;
  if(busy)return'';
  if(S.phase==='move'){const m=P.mv[b.id];
-  return `<div class="ap">${m?`<div>予定：<b>${nm(b.cells[m[0]].t)} ${sqName(m[0])}→${sqName(m[1])}</b> <button data-x="${b.id}" style="min-height:36px;padding:2px 10px">取消</button></div>`:'<div class="note">自分の駒（下線）→ 移動先をクリック。動かさなくても提出できます。</div>'}</div>`}
+  return `<div class="ap">${m?`<div>予定：<b>${nm(b.cells[m[0]].t)} ${sqName(m[0])}→${sqName(m[1])}</b> <button data-x="${b.id}" style="min-height:36px;padding:2px 10px">取消</button></div>`:'<div class="note">この盤で1駒動かせます：自分の駒（下線）→ 移動先をクリック。動かさなくても提出できます。</div>'}</div>`}
  const a=P.ac[b.id]||{},sp=canSp(b,s),st=C(S.ctrl).st,rc=reCands(S.ctrl,b);
  let h=`<div class="ap"><div class="seg">${[['','なし'],['sum','召喚'],['re','転生'],['sp','特殊召喚']].map(([k,l])=>`<button data-k="${k}" data-b="${b.id}" class="${(a.k||'')===k?'on':''}" ${k==='sp'&&!sp||k==='re'&&!rc.length?'disabled':''}>${l}</button>`).join('')}</div>`;
  if(a.k==='sum')h+=`<div class="seg">${['R','B','G','N','S','P'].map(t=>`<button data-t="${t}" data-b="${b.id}" class="${a.t===t?'on':''}" ${cost(t)>st||!squares(b,s,t).length?'disabled':''}>${nm(t)} ${cost(t)}</button>`).join('')}</div>`;
@@ -408,7 +419,7 @@ $('#boards').addEventListener('click',e=>{if(!S.ctrl||busy||S.over)return;
   if(t&&okSq(b,s,t,i)){a.sq=i;render()}}});
 $('#boards').addEventListener('change',e=>{const sl=e.target.closest('[data-re]');if(!sl)return;const bid=+sl.dataset.re,a=P.ac[bid],b=S.bs[bid];
  a.pid=sl.value?+sl.value:null;if(a.sq!=null&&a.pid!=null&&!okSq(b,b.pl.indexOf(S.ctrl),findPiece(a.pid).p.t,a.sq))a.sq=null;render()});
-$('#bar').addEventListener('click',e=>{if(e.target.id!=='bSub')return;
+$('#bar').addEventListener('click',e=>{if(e.target.closest('#bLv'))return openSet();if(e.target.id!=='bSub')return;
  if(S.phase==='action'){for(const[bid,a]of Object.entries(P.ac)){if(!a||!a.k)continue;
   const miss=a.k==='sum'&&!a.t?'駒の種類':a.k==='re'&&a.pid==null?'転生する駒':a.sq==null?'配置マス':'';
   if(miss){$('#barIn').insertAdjacentHTML('beforeend',`<span class="warn">${S.bs[bid].name}：${miss}を選んでください（「なし」にすれば何もしません）</span>`);return}}}
@@ -420,23 +431,23 @@ function ids(){const n=+$('#fN').value;return n===2&&$('#fOpp').value==='C'?['A'
 function drawHum(h){$('#fHum').innerHTML=ids().map(id=>`<label><input type="checkbox" value="${id}" ${h[id]?'checked':''}> ${id}国</label>`).join('');
  document.querySelectorAll('.r2').forEach(el=>el.style.display=$('#fN').value==='2'?'':'none')}
 $('#fN').onchange=$('#fOpp').onchange=()=>{const h={};document.querySelectorAll('#fHum input:checked').forEach(c=>h[c.value]=1);drawHum(h)};
-function openSet(){if(S){const c=S.cfg;$('#fN').value=c.n;$('#fOpp').value=c.opp;$('#fS0').value=c.s0;$('#fS1').value=c.s1;$('#fLv').value=c.lv;$('#fRounds').value=c.rounds;$('#fTimer').value=c.timer?1:0}
+function openSet(){if(S){const c=S.cfg;$('#fN').value=c.n;$('#fOpp').value=c.opp;$('#fS0').value=c.s0;$('#fS1').value=c.s1;document.querySelector(`input[name=lv][value="${c.lv}"]`).checked=true;$('#fRounds').value=c.rounds;$('#fTimer').value=c.timer?1:0}
  drawHum(S?S.cfg.hum:{A:1});$('#ovSet').classList.add('show')}
 $('#bNew').onclick=openSet;$('#eNew').onclick=()=>{$('#ovEnd').classList.remove('show');openSet()};
 $('#eClose').onclick=()=>$('#ovEnd').classList.remove('show');
 $('#fCancel').onclick=()=>$('#ovSet').classList.remove('show');
 $('#fGo').onclick=()=>{const hum={};document.querySelectorAll('#fHum input:checked').forEach(c=>hum[c.value]=1);if(!Object.keys(hum).length)hum.A=1;
  $('#ovSet').classList.remove('show');$('#ovHand').classList.remove('show');busy=false;
- newGame({n:+$('#fN').value,opp:$('#fOpp').value,s0:+$('#fS0').value,s1:+$('#fS1').value,hum,lv:+$('#fLv').value,rounds:Math.max(1,Math.min(200,+$('#fRounds').value||20)),timer:$('#fTimer').value==='1'})};
+ newGame({n:+$('#fN').value,opp:$('#fOpp').value,s0:+$('#fS0').value,s1:+$('#fS1').value,hum,lv:+document.querySelector('input[name=lv]:checked').value,rounds:Math.max(1,Math.min(200,+$('#fRounds').value||20)),timer:$('#fTimer').value==='1'})};
 
 $('#mvs').innerHTML='PNRBSGQK'.split('').map(t=>{const[sl,vs]=MV[t],m={};
  for(const[f,l]of vs){m[(2+l)*5+2+f]=1;if(sl&&Math.abs(f)<2&&Math.abs(l)<2)m[(2+2*l)*5+2+2*f]=1}
  let h='<div class="bd">';for(let i=0;i<25;i++)h+=`<span class="q ${i===12?'':m[i]?(sl?'m2':'m1'):''}">${i===12?`<b class="p0">${ch(t)}</b>`:''}</span>`;
  return `<div class="mv"><b>${nm(t)}</b> ${cost(t)?`— 霊石${cost(t)}`:t==='Q'?'— 覚醒・特殊召喚のみ':'— 召喚不可'}${h}</div></div>`}).join('');
 
-try{const d=JSON.parse(localStorage.getItem('xfair-v3')||'null');if(d&&d.S&&d.S.bs){S=d.S;HIST=d.H||[]}}catch(e){S=null}
+try{const d=JSON.parse(localStorage.getItem('xfair-v4')||'null');if(d&&d.S&&d.S.bs){S=d.S;HIST=d.H||[]}}catch(e){S=null}
 if(S){if(S.over){render();showEnd()}else if(S.queue&&S.queue.length)nextInput();else{S.ctrl=null;render();resolve(200)}}
-else newGame({n:2,opp:'C',s0:0,s1:1,hum:{A:1},lv:1,rounds:20,timer:false});
+else{newGame({n:2,opp:'C',s0:0,s1:0,hum:{A:1},lv:1,rounds:20,timer:false});openSet()}
 }
 </script>
 </body>
