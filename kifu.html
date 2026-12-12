@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>クロスフェアー AI対局・棋譜</title>
+<meta name="claude:search" content="召喚士のチェスでAI同士を対局させ、棋譜を1手ずつ再生して研究するページ。先手と後手のAIの強さを選んで対局を見て、盤面・評価値のグラフ・棋譜一覧を行き来できる。棋譜のコピーと読み込み、保存にも対応。将棋の棋譜再生ソフトのような画面。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&family=Zen+Old+Mincho:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15121f);--ink:light-dark(#1b1726,#ece8f6);--mut:light-dark(#5d5870,#a7a0bd);--line:light-dark(#d6d0e3,#3a3450);--card:light-dark(#f5f3fa,#1e1a2b);--band:#2a1d4e;--acc:light-dark(#e2471f,#ff7a52);--z0:light-dark(#cfe0f7,#24395c);--z1:light-dark(#f7d3d3,#5a2a33);--mine:light-dark(#a08ddc,#6d58b8);--cell:light-dark(#fff,#221e30);--p0:light-dark(#123c99,#a5c4ff);--p1:light-dark(#ad1727,#ffa3a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;min-height:44px}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+h2{font-size:20px;margin:0 0 10px}
+.note{color:var(--mut);font-size:13px}
+.c0{color:var(--p0);font-weight:700}.c1{color:var(--p1);font-weight:700}
+.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:900}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-block:20px 18px}
+header h1{font:900 clamp(28px,5vw,44px)/1.05 "Zen Old Mincho",serif;margin:0}
+header p{margin:6px 0 0;color:#d9d0f5;font-size:15px}
+header a{color:#fff;border:1px solid #5a4891;background:#3d2d6b;border-radius:8px;padding:10px 14px;text-decoration:none;display:inline-block}
+</style>
+<header><div class="wrap">
+ <div><h1>AI対局・棋譜</h1><p>召喚士のチェス（12/12 訂正版ルール・1盤）— AI同士を戦わせて、棋譜を1手ずつ研究する</p></div>
+ <a href="index.html">対戦サイトに戻る</a>
+</div></header>
+
+<style>
+.setup{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;padding-block:16px;border-bottom:1px solid var(--line)}
+.setup label{display:grid;gap:2px;font-size:13px;color:var(--mut)}
+.setup select,.setup input{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:4px 8px;font-size:16px;color:var(--ink)}
+.setup .ck{display:flex;gap:6px;align-items:center;min-height:44px;font-size:14px;color:var(--ink)}
+#prog{font-weight:700}
+</style>
+<div class="wrap setup">
+ <label><span class="c0">先手（左・青）のAI</span><select id="lv0"><option value="0">やさしい</option><option value="1">ふつう</option><option value="2">つよい</option><option value="3" selected>超つよい</option></select></label>
+ <label><span class="c1">後手（右・赤）のAI</span><select id="lv1"><option value="0">やさしい</option><option value="1">ふつう</option><option value="2">つよい</option><option value="3" selected>超つよい</option></select></label>
+ <label>超つよいの考える時間（1手）<select id="tm"><option value="500">0.5秒（速い）</option><option value="1300" selected>1.3秒（対戦サイトと同じ）</option><option value="3000">3秒（より深く）</option></select></label>
+ <label>ラウンド数<input id="rd" type="number" min="1" max="100" value="20" style="width:6em"></label>
+ <span class="ck"><input type="checkbox" id="rnd" checked><label for="rnd" style="color:var(--ink);font-size:14px">序盤（3ラウンド）に少し揺らぎを入れる</label></span>
+ <button class="go" id="bStart">対局開始</button><button id="bStop" disabled>中断</button>
+ <span id="prog" role="status"></span>
+</div>
+
+<style>
+#main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;padding-block:18px}
+@media(max-width:860px){#main{grid-template-columns:minmax(0,1fr)}}
+.bd{display:grid;grid-template-columns:1.3em repeat(9,minmax(0,1fr));container-type:inline-size;user-select:none;max-width:620px;margin:0 auto}
+.lb{display:grid;place-items:center;font-size:13px;color:var(--mut);line-height:1.8}
+.q{aspect-ratio:1;background:var(--cell);border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:grid;place-items:center;position:relative;font:900 7.4cqw/1 "Zen Old Mincho",serif}
+.q.top{border-top:1px solid var(--line)}.q.lft{border-left:1px solid var(--line)}
+.q.z0{background:var(--z0)}.q.z1{background:var(--z1)}.q.mn{background:var(--mine)}
+.q b.p0{color:var(--p0)}.q b.p1{color:var(--p1)}
+.q.hf{background:color-mix(in srgb,var(--acc) 22%,var(--cell))}
+.q.ht{background:color-mix(in srgb,var(--acc) 45%,var(--cell))}
+.q.hs{box-shadow:inset 0 0 0 3px var(--acc)}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;margin-top:12px}
+.ctl input[type=range]{flex:1 1 200px;min-width:160px;accent-color:var(--acc);height:44px}
+.ctl select{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:4px 8px;font-size:15px}
+.now{margin-top:10px;border-left:4px solid var(--acc);background:var(--card);padding:8px 12px;font-size:15px;min-height:3em}
+.side{display:grid;gap:14px;align-content:start}
+.res{font-size:18px;font-weight:900}
+.pl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pc{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);font-size:14px}
+.pc .n{font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
+#graph{width:100%;height:120px;display:block;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
+#list{position:relative;max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:14px}
+#list div{padding:5px 10px;border-bottom:1px dashed var(--line);cursor:pointer}
+#list div.on{background:color-mix(in srgb,var(--acc) 18%,var(--card));font-weight:700}
+#list .ev{float:right;font-variant-numeric:tabular-nums;color:var(--mut)}
+</style>
+<main class="wrap" id="main">
+ <div>
+  <div id="board"></div>
+  <div class="ctl">
+   <button id="bFirst" aria-label="最初へ">⏮</button><button id="bPrev" aria-label="1手戻る">◀</button>
+   <input type="range" id="sl" min="0" max="0" value="0" aria-label="手数">
+   <button id="bNext" aria-label="1手進む">▶</button><button id="bLast" aria-label="最後へ">⏭</button>
+   <button id="bPlay">自動再生</button>
+   <select id="spd" aria-label="再生速度"><option value="1500">ゆっくり</option><option value="800" selected>ふつう</option><option value="300">速い</option></select>
+  </div>
+  <div class="now" id="now"></div>
+  <p class="note" style="text-align:center">←→キーでも1手ずつ動かせます。オレンジ＝動いた駒の元と先、枠＝召喚したマス。</p>
+ </div>
+ <div class="side">
+  <div class="res" id="res"></div>
+  <div class="pl" id="pl"></div>
+  <div><h2>評価値の推移 <span class="note">（上が先手有利・下が後手有利／クリックでその手へ）</span></h2><svg id="graph" role="img" aria-label="評価値のグラフ"></svg></div>
+  <div><h2>棋譜</h2><div id="list"></div></div>
+ </div>
+</main>
+
+<style>
+section{padding-block:20px;border-top:1px solid var(--line)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+textarea{width:100%;min-height:140px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px;font-size:13px;font-family:ui-monospace,monospace}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row select{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:4px 8px;font-size:15px;flex:1 1 220px}
+</style>
+<section><div class="wrap two">
+ <div><h2>保存した棋譜</h2><p class="note">終わった対局は自動でこのブラウザに保存されます（最新20局）。</p>
+  <div class="row"><select id="saved"></select><button id="bLoadSaved">開く</button><button id="bDelSaved">削除</button></div></div>
+ <div><h2>コピー・読み込み</h2>
+  <div class="row"><button id="bCopyText">棋譜をコピー（読む用）</button><button id="bCopyData">データをコピー（再生用）</button><span id="cpMsg" class="note" role="status"></span></div>
+  <textarea id="io" placeholder="ここに「データをコピー」で作った文字列を貼って「読み込む」を押すと再生できます。"></textarea>
+  <div class="row"><button id="bImport">読み込む</button><span id="ioMsg" class="note" role="status"></span></div></div>
+</div></section>
+
+<script>
+{
+const ROWS=9,COLS=9,N=81,RL='abcdefghi',BN='①②③④⑤⑥⑦⑧⑨⑩',T='PNRBSGQK';
+const INFO={P:['兵鬼','兵',2,1],N:['騎獣','騎',6,3],R:['戦搭','搭',10,6],B:['妖魔','魔',9,5],S:['銀竜','銀',5,3.5],G:['金龍','金',6,4],Q:['神将','将',0,9],K:['霊王','王',0,0]};
+const nm=t=>INFO[t][0],ch=t=>INFO[t][1],cost=t=>INFO[t][2],val=t=>INFO[t][3];
+const D8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const MV={P:[0,[[1,0]]],N:[0,[[2,1],[2,-1],[1,2],[1,-2],[-1,2],[-1,-2],[-2,1],[-2,-1]]],R:[1,D8.slice(0,4)],B:[1,D8.slice(4)],S:[0,[[1,-1],[1,0],[1,1],[-1,-1],[-1,1]]],G:[0,[[1,-1],[1,0],[1,1],[0,-1],[0,1],[-1,0]]],Q:[1,D8],K:[0,D8]};
+const MINES=[12,14,40,66,68],BIG=10000,MW=2.4,SN=['先手','後手'];
+const sqName=i=>RL[(i/COLS)|0]+(i%COLS+1);
+const inZone=(i,s)=>{const c=i%COLS;return s===0?c<=1:c>=7};
+const $=s=>document.querySelector(s);
+
+let S=null,P=null,HIST=[],tick=null,busy=false;
+const C=id=>S.cs.find(c=>c.id===id);
+const aSide=()=>S.turn%2?0:1;
+const actBoards=cid=>S.bs.filter(b=>b.pl[aSide()]===cid);
+const myBoards=cid=>S.bs.filter(b=>b.pl.includes(cid));
+const humans=()=>S.cs.filter(c=>c.human).map(c=>c.id);
+const cl=id=>`${id}国${C(id).human?'':'（CPU）'}`;
+
+/* ---------- engine ---------- */
+function initCells(){const a=Array(N).fill(null);const put=(r,c,t,s)=>{a[r*COLS+c]={t,s,id:S.nid++}};
+ for(const[r,c,t]of[[2,0,'G'],[4,0,'K'],[6,0,'G'],[1,1,'R'],[2,1,'N'],[3,1,'S'],[5,1,'S'],[6,1,'N'],[7,1,'B']]){put(r,c,t,0);put(8-r,8-c,t,1)}
+ for(let r=0;r<9;r++){put(r,2,'P',0);put(8-r,6,'P',1)}
+ return a}
+const codes=b=>b.cells.map(p=>p?p.s*8+T.indexOf(p.t)+1:0);
+const cSide=p=>p>8?1:0,cType=p=>T[(p-1)%8];
+function gen(cd,s){const out=[],dir=s?-1:1;
+ for(let i=0;i<N;i++){const p=cd[i];if(!p||cSide(p)!==s)continue;const[sl,vs]=MV[cType(p)],r=(i/COLS)|0,c=i%COLS;
+  for(const[f,l]of vs){const dr=l,dc=f*dir;let rr=r+dr,cc=c+dc;
+   while(rr>=0&&rr<ROWS&&cc>=0&&cc<COLS){const j=rr*COLS+cc,q=cd[j];if(q&&cSide(q)===s)break;out.push([i,j]);if(q||!sl)break;rr+=dr;cc+=dc}}}
+ return out}
+function mk(cd,m,s){const p=cd[m[0]],cap=cd[m[1]];cd[m[1]]=cType(p)==='P'&&inZone(m[1],1-s)?s*8+7:p;cd[m[0]]=0;return[cap,p]}
+function um(cd,m,u){cd[m[0]]=u[1];cd[m[1]]=u[0]}
+let SPX=[true,true],DL=0,NODES=0,STOP=false;
+function ev(cd,s,dec){let sc=0,k0=0,k1=0,m0=0,m1=0;
+ for(let i=0;i<N;i++){const p=cd[i];if(!p)continue;const ps=cSide(p),t=cType(p),c=i%COLS,adv=ps?8-c:c;let v=val(t)+adv*.03;
+  if(t==='P')v+=adv*.05;if(t==='K'){ps?k1=1:k0=1;v=0}sc+=ps===s?v:-v}
+ for(const m of MINES){const p=cd[m];if(p)cSide(p)?m1++:m0++}
+ const mo=s?m1:m0,mp=s?m0:m1;sc+=(Math.min(3,mo)-Math.min(3,mp))*MW;
+ if(mo>=3&&!SPX[1-s])sc-=5;if(mp>=3&&!SPX[s])sc+=5;
+ if(!dec){if(!(s?k1:k0))sc-=BIG;if(!(s?k0:k1))sc+=BIG}
+ return sc}
+const ord=p=>p?(cType(p)==='K'?100:val(cType(p))):0;
+function nmx(cd,s,d,a,b,dec){if(d<=0)return ev(cd,s,dec);
+ const ms=gen(cd,s);if(!ms.length)return ev(cd,s,dec);
+ ms.sort((x,y)=>ord(cd[y[1]])-ord(cd[x[1]]));let best=-Infinity;
+ for(const m of ms){const tg=cd[m[1]];let sc;
+  if(!dec&&tg&&cType(tg)==='K')sc=BIG+d;else{const u=mk(cd,m,s);sc=-nmx(cd,1-s,d-1,-b,-a,dec);um(cd,m,u)}
+  if(sc>best)best=sc;if(best>a)a=best;if(a>=b)break}
+ return best}
+/* 超つよい: 反復深化＋静止探索（駒の取り合いを最後まで読む）＋時間制限 */
+const mvv=(cd,m,s)=>(cd[m[1]]?ord(cd[m[1]])*10-ord(cd[m[0]]):0)+(cType(cd[m[0]])==='P'&&inZone(m[1],1-s)?80:0);
+function qs(cd,s,a,b,dec,qd){const st=ev(cd,s,dec);if(st>=b)return st;if(st>a)a=st;if(qd<=0)return st;
+ const ms=gen(cd,s).filter(m=>cd[m[1]]||(cType(cd[m[0]])==='P'&&inZone(m[1],1-s)));ms.sort((x,y)=>mvv(cd,y,s)-mvv(cd,x,s));
+ for(const m of ms){const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')return BIG;
+  const u=mk(cd,m,s);const sc=-qs(cd,1-s,-b,-a,dec,qd-1);um(cd,m,u);if(sc>=b)return sc;if(sc>a)a=sc}
+ return a}
+function deep(cd,s,d,a,b,dec){if((++NODES&1023)===0&&performance.now()>DL)STOP=true;if(STOP)return 0;
+ if(d<=0)return qs(cd,s,a,b,dec,6);
+ const ms=gen(cd,s);if(!ms.length)return ev(cd,s,dec);
+ ms.sort((x,y)=>mvv(cd,y,s)-mvv(cd,x,s));let best=-Infinity;
+ for(const m of ms){const tg=cd[m[1]];let sc;
+  if(!dec&&tg&&cType(tg)==='K')sc=BIG+d;else{const u=mk(cd,m,s);sc=-deep(cd,1-s,d-1,-b,-a,dec);um(cd,m,u)}
+  if(STOP)return 0;if(sc>best)best=sc;if(best>a)a=best;if(a>=b)break}
+ return best}
+function cpuDeep(b,s,ms_=1300){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=performance.now()+ms_;STOP=false;NODES=0;
+ let order=gen(cd,s);order.sort((x,y)=>mvv(cd,y,s)-mvv(cd,x,s));order.push(null);let best=order[0];
+ for(let d=1;d<=8;d++){let cb=null,cs=-Infinity;const sc=[];
+  for(const m of order){let v;
+   if(m===null)v=-deep(cd,1-s,d-1,-Infinity,-cs,dec)-.05;
+   else{const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')v=BIG*2;else{const u=mk(cd,m,s);v=-deep(cd,1-s,d-1,-Infinity,-cs,dec);um(cd,m,u)}}
+   if(STOP)break;sc.push([m,v]);if(v>cs){cs=v;cb=m}}
+  if(STOP){if(cb!==null&&sc.length&&sc[0][0]===best&&cb!==best&&cs>sc[0][1])best=cb;break}
+  best=cb;LASTEV={v:cs,d};LASTSC=sc.slice();const rest=sc.sort((x,y)=>y[1]-x[1]).map(x=>x[0]);order=rest.concat(order.filter(m=>!rest.includes(m)));
+  if(cs>BIG/2)break}
+ return best}
+function cpuMove(b,s){const lv=S.cfg.lv;if(lv>=3)return cpuDeep(b,s);
+ const depth=[1,2,3][lv],noise=[1.4,.3,.06][lv],cd=codes(b),dec=!!b.king;SPX=b.sp;
+ const ms=gen(cd,s);ms.sort((x,y)=>ord(cd[y[1]])-ord(cd[x[1]]));let best=null,bs=-Infinity;
+ for(const m of[...ms,null]){let sc;
+  if(m===null)sc=-nmx(cd,1-s,depth-1,-Infinity,-(bs-noise),dec)-.05;
+  else{const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')sc=BIG*2;else{const u=mk(cd,m,s);sc=-nmx(cd,1-s,depth-1,-Infinity,-(bs-noise),dec);um(cd,m,u)}}
+  sc+=Math.random()*noise;if(sc>bs){bs=sc;best=m}}
+ LASTEV={v:bs,d:depth};return best}
+/* 超つよい: 召喚する駒と場所を、置いた後の局面を読んで選ぶ */
+function bestSummon(b,s,bud){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=performance.now()+600;STOP=false;
+ const look=()=>-deep(cd,1-s,2,-Infinity,Infinity,dec);
+ let best=null,bs=look();if(STOP)return null;
+ const att=new Set(gen(cd,1-s).map(m=>m[1]));
+ for(const t of['R','B','G','N','S','P']){if(cost(t)>bud)continue;
+  const em=squares(b,s,t).sort((x,y)=>(att.has(x)?1:0)-(att.has(y)?1:0)||Math.abs(((x/COLS)|0)-4)-Math.abs(((y/COLS)|0)-4)).slice(0,4);
+  for(const i of em){cd[i]=s*8+T.indexOf(t)+1;const v=look()-cost(t)*.45;cd[i]=0;if(STOP)return best;if(v>bs+.3){bs=v;best={k:'sum',t,sq:i}}}}
+ return best}
+const legalFrom=(b,i)=>{const p=b.cells[i];if(!p)return[];return gen(codes(b),p.s).filter(m=>m[0]===i).map(m=>m[1])};
+const pawnRow=(b,s,r)=>{for(let c=0;c<COLS;c++){const p=b.cells[r*COLS+c];if(p&&p.s===s&&p.t==='P')return true}return false};
+const okSq=(b,s,t,i)=>!b.cells[i]&&inZone(i,s)&&!(t==='P'&&pawnRow(b,s,(i/COLS)|0));
+const squares=(b,s,t)=>[...Array(N).keys()].filter(i=>okSq(b,s,t,i));
+const zoneFull=(b,s)=>!b.cells.some((p,i)=>!p&&inZone(i,s));
+const canSp=(b,s)=>!b.sp[s]&&b.gain[1-s]===3;
+function findPiece(id){for(const b of S.bs){const i=b.cells.findIndex(p=>p&&p.id===id);if(i>=0)return{b,i,p:b.cells[i]}}return null}
+function reCands(cid,b){const out=[];for(const ob of myBoards(cid)){if(ob===b)continue;const os=ob.pl.indexOf(cid);
+ ob.cells.forEach((p,i)=>{if(p&&p.s===os&&p.t!=='K'&&p.t!=='Q')out.push({b:ob,i,p})})}return out}
+function result(b){if(b.king)return{w:b.king.by,c:1,pt:3};if(b.cum[0]!==b.cum[1])return{w:b.cum[0]>b.cum[1]?0:1,c:2,pt:2};return{w:1,c:3,pt:1}}
+function standings(){const rows=S.cs.map(c=>({id:c.id,pt:0,cum:0,beat:{}}));const R=id=>rows.find(r=>r.id===id);
+ for(const b of S.bs){const r=result(b);R(b.pl[r.w]).pt+=r.pt;R(b.pl[r.w]).beat[b.pl[1-r.w]]=1;R(b.pl[0]).cum+=b.cum[0];R(b.pl[1]).cum+=b.cum[1]}
+ for(const r of rows)r.h2h=rows.filter(x=>x!==r&&x.pt===r.pt&&r.beat[x.id]).length;
+ rows.sort((a,b)=>b.pt-a.pt||b.h2h-a.h2h||b.cum-a.cum);
+ rows.forEach((r,k)=>{const p=rows[k-1];r.rank=p&&p.pt===r.pt&&p.h2h===r.h2h&&p.cum===r.cum?p.rank:k+1});return rows}
+
+
+function pickSq(b,s,em){const att=new Set(gen(codes(b),1-s).map(m=>m[1]));let best=em[0],bs=-Infinity;
+ for(const i of em){const r=(i/COLS)|0,c=i%COLS;const sc=(att.has(i)?-5:0)+((s?c===7:c===1)?1:0)-.15*Math.abs(r-4)+Math.random()*.4;if(sc>bs){bs=sc;best=i}}
+ return best}
+
+S={cfg:{lv:1},nid:1};let LASTEV=null,LASTSC=null;
+const LVN=['やさしい','ふつう','つよい','超つよい'];
+let REC=null,STEPS=[],cur=0,running=false,stopReq=false,follow=true,playT=null;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function newB(){S.nid=1;return{cells:initCells(),st:[0,0],cum:[0,0],gain:[0,0],sp:[false,false],king:null}}
+const cloneB=b=>JSON.parse(JSON.stringify(b));
+const lvLab=(cfg,s)=>LVN[cfg.lv[s]]+(cfg.lv[s]===3?`（${cfg.ms/1000}秒）`:'');
+function gainPhase(b,s){let n=0;for(const m of MINES){const p=b.cells[m];if(p&&p.s===s)n++}const g=Math.min(3,n);b.gain[s]=g;b.cum[s]+=g;b.st[s]+=g;return g}
+function applyMove(b,s,m,e){if(!m)return true;const[f,t]=m,p=b.cells[f];if(!p||p.s!==s||!legalFrom(b,f).includes(t))return false;
+ const q=b.cells[t];e.p=p.t;if(q){e.c=q.t;if(q.t==='K'&&!b.king){b.king={by:s,turn:e.n};e.kc=1}}
+ b.cells[t]=p;b.cells[f]=null;if(p.t==='P'&&inZone(t,1-s)){p.t='Q';e.pr=1}return true}
+function applyAct(b,s,a){if(!a)return true;const t=a.k==='sp'?'Q':a.t;if(!t||!okSq(b,s,t,a.sq))return false;
+ if(a.k==='sum'){if(cost(t)>b.st[s])return false;b.st[s]-=cost(t)}else{if(!canSp(b,s))return false;b.sp[s]=true}
+ b.cells[a.sq]={t,s,id:S.nid++};return true}
+function aiMove(b,s,cfg,turn){const lv=cfg.lv[s];S.cfg.lv=lv;LASTEV=null;LASTSC=null;let m;
+ if(lv>=3){m=cpuDeep(b,s,cfg.ms);if(cfg.rnd&&turn<=6&&LASTSC&&LASTSC.length>1){const bv=Math.max(...LASTSC.map(x=>x[1]));const c=LASTSC.filter(x=>x[1]>=bv-.25);m=c[Math.floor(Math.random()*c.length)][0]}}
+ else m=cpuMove(b,s);
+ return m}
+function aiAct(b,s,cfg){const lv=cfg.lv[s];S.cfg.lv=lv;
+ if(canSp(b,s)){const em=squares(b,s,'Q');if(em.length)return{k:'sp',sq:pickSq(b,s,em)}}
+ if(b.king)return null;
+ if(lv>=3)return bestSummon(b,s,b.st[s]);
+ const bud=b.st[s];let t=bud>=10?'R':bud>=9?'B':bud>=6?'G':bud>=5?'S':null;
+ if(t&&t!=='R'&&Math.random()<.35)t=null;if(!t&&bud>=2&&Math.random()<.3)t='P';
+ if(!t)return null;const em=squares(b,s,t);return em.length?{k:'sum',t,sq:pickSq(b,s,em)}:null}
+
+async function play(){if(running)return;stopPlay();
+ const cfg={lv:[+$('#lv0').value,+$('#lv1').value],ms:+$('#tm').value,rounds:Math.max(1,Math.min(100,+$('#rd').value||20)),rnd:$('#rnd').checked};
+ REC={v:1,cfg,date:new Date().toLocaleString('ja-JP'),moves:[],done:false};
+ const b=newB();STEPS=[{b:cloneB(b),e:-1}];cur=0;follow=true;running=true;stopReq=false;ui();
+ for(let n=1;n<=cfg.rounds*2;n++){if(stopReq)break;const s=n%2?0:1;
+  $('#prog').textContent=`対局中… ターン ${n} / ${cfg.rounds*2}（${s?'後手':'先手'}が考えています）`;await wait(30);
+  const e={n,s,g:gainPhase(b,s)};
+  const m=aiMove(b,s,cfg,n);e.ev=LASTEV?Math.round(LASTEV.v*100)/100:null;e.d=LASTEV?LASTEV.d:null;
+  e.m=m||null;applyMove(b,s,m,e);
+  const a=aiAct(b,s,cfg);if(a&&applyAct(b,s,a))e.a=a;
+  REC.moves.push(e);STEPS.push({b:cloneB(b),e:REC.moves.length-1});
+  if(follow)cur=STEPS.length-1;ui();await wait(20)}
+ running=false;REC.done=!stopReq;$('#prog').textContent=stopReq?'中断しました（ここまでの棋譜は再生できます）':'対局が終わりました';
+ if(REC.moves.length)saveRec();ui()}
+function rebuild(rec){const b=newB(),steps=[{b:cloneB(b),e:-1}];
+ for(let k=0;k<rec.moves.length;k++){const e=rec.moves[k],s=e.s;e.g=gainPhase(b,s);delete e.p;delete e.c;delete e.kc;delete e.pr;
+  if(!applyMove(b,s,e.m,e))throw new Error(`${e.n}手目の移動が不正です`);
+  if(e.a&&!applyAct(b,s,e.a))throw new Error(`${e.n}手目の召喚が不正です`);
+  steps.push({b:cloneB(b),e:k})}
+ return steps}
+
+/* ---------- UI ---------- */
+const sqn=i=>sqName(i);
+function note(e){if(!e)return '開始局面';const side=e.s?'後手':'先手';
+ let t=`${e.n}. <span class="c${e.s}">${side}</span> `;
+ t+=e.m?`${nm(e.p)} ${sqn(e.m[0])}→${sqn(e.m[1])}${e.c?`（${nm(e.c)}を取る${e.kc?'・霊王！':''}）`:''}${e.pr?'（覚醒→神将）':''}`:'移動なし';
+ if(e.a)t+=e.a.k==='sp'?`／特殊召喚 神将→${sqn(e.a.sq)}`:`／召喚 ${nm(e.a.t)}→${sqn(e.a.sq)}`;
+ if(e.g)t+=`　<span class="note">獲得+${e.g}</span>`;return t}
+const evS=e=>e&&e.ev!=null?(e.s?-e.ev:e.ev):null;
+const evTxt=v=>v==null?'':Math.abs(v)>5000?(v>0?'先手勝ち筋':'後手勝ち筋'):(v>0?'+':'')+v.toFixed(1);
+function boardHTML(st){const b=st.b,e=st.e>=0?REC.moves[st.e]:null;
+ let h='<div class="bd"><span></span>';for(let c=0;c<COLS;c++)h+=`<span class="lb">${c+1}</span>`;
+ for(let r=0;r<ROWS;r++){h+=`<span class="lb">${RL[r]}</span>`;for(let c=0;c<COLS;c++){const i=r*COLS+c,p=b.cells[i];let k='q';
+  if(r===0)k+=' top';if(c===0)k+=' lft';if(MINES.includes(i))k+=' mn';else if(c<=1)k+=' z0';else if(c>=7)k+=' z1';
+  if(e&&e.m&&e.m[0]===i)k+=' hf';if(e&&e.m&&e.m[1]===i)k+=' ht';if(e&&e.a&&e.a.sq===i)k+=' hs';
+  h+=`<span class="${k}">${p?`<b class="p${p.s}">${ch(p.t)}</b>`:''}</span>`}}
+ return h+'</div>'}
+function drawGraph(){const svg=$('#graph'),W=svg.clientWidth||400,H=120;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ if(!REC||!REC.moves.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" font-size="13" opacity=".6">対局を始めるとここに評価値が出ます</text>`;return}
+ const n=REC.cfg.rounds*2,cl=v=>Math.max(-12,Math.min(12,v)),x=k=>8+(W-16)*k/Math.max(1,n),y=v=>H/2-cl(v)*(H/2-8)/12;
+ let pts=[],last=0;REC.moves.forEach((e,k)=>{const v=evS(e);if(v!=null)last=v;pts.push(`${x(k+1).toFixed(1)},${y(last).toFixed(1)}`)});
+ const cx=x(cur);
+ svg.innerHTML=`<line x1="0" x2="${W}" y1="${H/2}" y2="${H/2}" stroke="currentColor" opacity=".25"/>
+  <polyline points="${x(0)},${H/2} ${pts.join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2"/>
+  <line x1="${cx}" x2="${cx}" y1="0" y2="${H}" stroke="currentColor" opacity=".5" stroke-dasharray="3 3"/>
+  <text x="6" y="14" font-size="11" fill="currentColor" opacity=".6">先手有利</text><text x="6" y="${H-5}" font-size="11" fill="currentColor" opacity=".6">後手有利</text>`}
+function ui(){if(!REC){$('#board').innerHTML=boardHTML({b:newB(),e:-1});$('#res').textContent='先手と後手のAIを選んで「対局開始」を押してください。';$('#pl').innerHTML='';$('#list').innerHTML='';$('#now').textContent='';drawGraph();btns();return}
+ const st=STEPS[cur],b=st.b,e=st.e>=0?REC.moves[st.e]:null,cfg=REC.cfg;
+ $('#board').innerHTML=boardHTML(st);
+ $('#sl').max=STEPS.length-1;$('#sl').value=cur;
+ const v=evS(e);$('#now').innerHTML=`${note(e)}${e&&v!=null?`<br><span class="note">評価値（先手から見て）${evTxt(v)}${e.d?`／${e.d}手先まで読んだ`:''}</span>`:''}`;
+ $('#pl').innerHTML=[0,1].map(k=>`<div class="pc"><b class="c${k}">${k?'後手':'先手'}・${lvLab(cfg,k)}</b><br><span class="n">${b.st[k]}</span> 保有霊石<br>累積 ${b.cum[k]}　特殊召喚 ${b.sp[k]?'済':'未'}${b.king&&b.king.by===k?'<br><b>★霊王を取った</b>':''}</div>`).join('');
+ const fb=STEPS[STEPS.length-1].b,R=result(fb);
+ $('#res').innerHTML=running?`<span class="note">対局中</span>`:`${REC.done?'結果':'中断時点'}：<span class="c${R.w}">${R.w?'後手':'先手'}（${lvLab(cfg,R.w)}）の勝ち</span> <span class="note">${['','霊王を取った','霊石の累積が多い','後手'][R.c]}・${R.pt}点／累積 ${fb.cum[0]}:${fb.cum[1]}</span>`;
+ const L=$('#list');L.innerHTML=`<div data-k="0" class="${cur===0?'on':''}">開始局面</div>`+REC.moves.map((e,k)=>`<div data-k="${k+1}" class="${cur===k+1?'on':''}"><span class="ev">${evTxt(evS(e))}</span>${note(e)}</div>`).join('');
+ const on=L.querySelector('.on');if(on){const t=on.offsetTop-L.clientHeight/2;L.scrollTop=Math.max(0,t)}
+ drawGraph();btns()}
+function btns(){$('#bStart').disabled=running;$('#bStop').disabled=!running;const n=STEPS.length-1;
+ $('#bFirst').disabled=$('#bPrev').disabled=cur<=0;$('#bNext').disabled=$('#bLast').disabled=cur>=n;$('#bPlay').textContent=playT?'停止':'自動再生'}
+function go(k){if(!REC)return;cur=Math.max(0,Math.min(STEPS.length-1,k));follow=cur===STEPS.length-1;ui()}
+function stopPlay(){if(playT){clearInterval(playT);playT=null;btns()}}
+function startPlay(){if(!REC)return;if(playT){stopPlay();return}if(cur>=STEPS.length-1)cur=0;
+ playT=setInterval(()=>{if(cur>=STEPS.length-1){if(!running)stopPlay();return}go(cur+1)},+$('#spd').value);btns()}
+
+/* ---------- save / io ---------- */
+const KEY='xf-kifu';
+const loadAll=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}};
+function data(rec){return JSON.stringify({v:1,cfg:rec.cfg,date:rec.date,done:rec.done,moves:rec.moves.map(e=>{const o={n:e.n,s:e.s,m:e.m};if(e.a)o.a=e.a;if(e.ev!=null)o.ev=e.ev;if(e.d)o.d=e.d;return o})})}
+function title(rec){const b=STEPS.length?STEPS[STEPS.length-1].b:null,R=b?result(b):null;
+ return `${rec.date}　先手${lvLab(rec.cfg,0)} vs 後手${lvLab(rec.cfg,1)}${R?`　→ ${R.w?'後手':'先手'}勝ち（${['','霊王','霊石','後手'][R.c]}）`:''}`}
+function saveRec(){const all=loadAll();all.unshift({t:title(REC),d:data(REC)});try{localStorage.setItem(KEY,JSON.stringify(all.slice(0,20)))}catch(e){}fillSaved()}
+function fillSaved(){const all=loadAll();$('#saved').innerHTML=all.length?all.map((x,k)=>`<option value="${k}">${x.t.replace(/[<>&]/g,'')}</option>`).join(''):'<option value="">（まだありません）</option>'}
+function openData(str,msgEl){try{const r=JSON.parse(str);if(!r||!Array.isArray(r.moves)||!r.cfg)throw new Error('形式が違います');
+  r.moves.forEach(e=>{if(e.n==null||(e.s!==0&&e.s!==1))throw new Error('形式が違います')});
+  stopPlay();REC={...r,moves:r.moves};STEPS=rebuild(REC);cur=0;follow=false;ui();if(msgEl)msgEl.textContent='読み込みました。';$('#board').scrollIntoView({behavior:'smooth',block:'center'})}
+ catch(e){if(msgEl)msgEl.textContent='読み込めませんでした：'+e.message}}
+function kifuText(){const fb=STEPS[STEPS.length-1].b,R=result(fb),c=REC.cfg;
+ return [`クロスフェアー AI対局（${REC.date}）`,`先手：${lvLab(c,0)}　後手：${lvLab(c,1)}　${c.rounds}ラウンド`,
+  `結果：${R.w?'後手':'先手'}の勝ち（${['','霊王を取った','霊石の累積が多い','後手'][R.c]}・${R.pt}点）　霊石累積 先手${fb.cum[0]}：後手${fb.cum[1]}`,'---',
+  ...REC.moves.map(e=>note(e).replace(/<[^>]+>/g,'')+(evS(e)!=null?`　評価${evTxt(evS(e))}`:''))].join('\n')}
+async function copy(t){try{await navigator.clipboard.writeText(t);$('#cpMsg').textContent='コピーしました。'}catch(e){$('#io').value=t;$('#io').select();$('#cpMsg').textContent='下の欄に出したので、選択してコピーしてください。'}}
+
+/* ---------- events ---------- */
+$('#bStart').onclick=play;$('#bStop').onclick=()=>{stopReq=true;$('#prog').textContent='中断しています…'};
+$('#bFirst').onclick=()=>go(0);$('#bPrev').onclick=()=>go(cur-1);$('#bNext').onclick=()=>go(cur+1);$('#bLast').onclick=()=>go(STEPS.length-1);
+$('#bPlay').onclick=startPlay;$('#spd').onchange=()=>{if(playT){stopPlay();startPlay()}};
+$('#sl').oninput=e=>go(+e.target.value);
+$('#list').addEventListener('click',e=>{const d=e.target.closest('[data-k]');if(d)go(+d.dataset.k)});
+$('#graph').addEventListener('click',e=>{if(!REC)return;const r=e.currentTarget.getBoundingClientRect(),n=REC.cfg.rounds*2;go(Math.round((e.clientX-r.left-8)/(r.width-16)*n))});
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;if(e.key==='ArrowLeft'){go(cur-1);e.preventDefault()}if(e.key==='ArrowRight'){go(cur+1);e.preventDefault()}});
+$('#bCopyText').onclick=()=>{if(REC&&REC.moves.length)copy(kifuText());else $('#cpMsg').textContent='まだ棋譜がありません。'};
+$('#bCopyData').onclick=()=>{if(REC&&REC.moves.length)copy(data(REC));else $('#cpMsg').textContent='まだ棋譜がありません。'};
+$('#bImport').onclick=()=>{if(running){$('#ioMsg').textContent='対局中は読み込めません。';return}openData($('#io').value.trim(),$('#ioMsg'))};
+$('#bLoadSaved').onclick=()=>{if(running)return;const all=loadAll(),x=all[+$('#saved').value];if(x)openData(x.d,$('#ioMsg'))};
+$('#bDelSaved').onclick=()=>{const all=loadAll(),k=+$('#saved').value;if(!all[k])return;all.splice(k,1);try{localStorage.setItem(KEY,JSON.stringify(all))}catch(e){}fillSaved()};
+const ro=new ResizeObserver(()=>drawGraph());ro.observe($('#graph'));
+fillSaved();ui();
+}
+</script>
+</body>
+</html>
