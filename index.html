@@ -11,6 +11,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#15121f);--ink:light-dark(#1b1726,#ece8f6);--mut:light-dark(#5d5870,#a7a0bd);--line:light-dark(#d6d0e3,#3a3450);--card:light-dark(#f5f3fa,#1e1a2b);--band:#2a1d4e;--acc:light-dark(#e2471f,#ff7a52);--z0:light-dark(#cfe0f7,#24395c);--z1:light-dark(#f7d3d3,#5a2a33);--mine:light-dark(#a08ddc,#6d58b8);--cell:light-dark(#fff,#221e30);--p0:light-dark(#123c99,#a5c4ff);--p1:light-dark(#ad1727,#ffa3a3)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;min-height:44px}
@@ -48,6 +49,9 @@ header nav .navl{background:#3d2d6b;border:1px solid #5a4891;color:#fff;border-r
 .stones span{border:1px solid var(--line);border-radius:8px;padding:2px 10px;font-size:14px;background:var(--card)}
 .stones span.me{border:2px solid var(--acc)}
 .warn{color:var(--acc);font-weight:700;font-size:14px}
+@media(max-width:600px){#bar .wrap{gap:4px 8px;padding-block:6px}.tn{font-size:16px}.ph{font-size:12px;padding:1px 8px}.sd,.actb,#bLv,.cpun{display:none}
+ #bSub{min-height:40px;padding:6px 12px;font-size:15px}.stones{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.stones::-webkit-scrollbar{display:none}
+ .stones span{white-space:nowrap;font-size:12px;padding:1px 8px;flex:none}.onl{font-size:12px;padding:1px 8px}#barIn .note,#barIn .warn{font-size:12px}}
 </style>
 <div id="bar"><div class="wrap" id="barIn"></div></div>
 
@@ -62,7 +66,8 @@ header nav .navl{background:#3d2d6b;border:1px solid #5a4891;color:#fff;border-r
 .bh{display:flex;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;font-size:14px;margin-bottom:6px}
 .bh b{font-size:18px}
 .c0{color:var(--p0);font-weight:700}.c1{color:var(--p1);font-weight:700}
-.bd{display:grid;grid-template-columns:1.2em repeat(9,minmax(0,1fr));container-type:inline-size;user-select:none}
+.bd{display:grid;grid-template-columns:1.2em repeat(9,minmax(0,1fr));container-type:inline-size;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.q,.seg button,#bSub{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .lb{display:grid;place-items:center;font-size:12px;color:var(--mut);line-height:1.7}
 .q{aspect-ratio:1;background:var(--cell);border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:grid;place-items:center;position:relative;font:900 7.4cqw/1 "Zen Old Mincho",serif}
 .q.top{border-top:1px solid var(--line)}.q.lft{border-left:1px solid var(--line)}
@@ -591,8 +596,8 @@ function renderBar(){const v=view(),s=aSide(),ph=S.over?'終了':busy?'処理中
  let w='';if(S.ctrl&&S.phase==='action'){const t=sumCost(),st=C(S.ctrl).st;if(t)w+=`<span class="${t>st?'warn':''}">召喚合計 ${t} ／ 保有 ${st}${t>st?'（超過：召喚は全部失敗）':''}</span>`;
   const ids=Object.values(P.ac).filter(a=>a&&a.k==='re'&&a.pid!=null).map(a=>a.pid);if(new Set(ids).size<ids.length)w+=' <span class="warn">同じ駒を2盤で転生指定（両方失敗）</span>'}
  const act=S.ctrl?actBoards(S.ctrl).map(b=>b.name).join('・'):'';
- $('#barIn').innerHTML=`<span class="tn">ターン ${Math.min(S.turn,S.cfg.rounds*2)} / ${S.cfg.rounds*2}</span><span>${SN[s]}ターン</span><span class="ph">${ph}</span>
-  ${S.ctrl?`<span>入力中：<b>${S.ctrl}国</b>（手番：${act}）</span>`:''}<span class="tm" id="tm"></span>${S.cs.some(c=>!c.human)?(ON?`<span class="note">CPU：${['やさしい','ふつう','つよい','超つよい','最強'][S.cfg.lv]}</span>`:`<button class="lvc" id="bLv">CPU：${['やさしい','ふつう','つよい','超つよい','最強'][S.cfg.lv]}</button>`):''}${w}${onBar()}
+ $('#barIn').innerHTML=`<span class="tn">ターン ${Math.min(S.turn,S.cfg.rounds*2)} / ${S.cfg.rounds*2}</span><span class="sd">${SN[s]}ターン</span><span class="ph">${ph}</span>
+  ${S.ctrl?`<span class="who">入力中：<b>${S.ctrl}国</b><span class="actb">（手番：${act}）</span></span>`:''}<span class="tm" id="tm"></span>${S.cs.some(c=>!c.human)?(ON?`<span class="note cpun">CPU：${['やさしい','ふつう','つよい','超つよい','最強'][S.cfg.lv]}</span>`:`<button class="lvc" id="bLv">CPU：${['やさしい','ふつう','つよい','超つよい','最強'][S.cfg.lv]}</button>`):''}${w}${onBar()}
   <button id="bSub" ${!S.ctrl||busy||S.over?'disabled':''}>${S.phase==='move'?'移動を提出':'アクションを提出'}</button>
   <div class="stones">${S.cs.map(c=>`<span class="${c.id===v?'me':''}"><b>${cl(c.id)}</b> 霊石 ${c.st}</span>`).join('')}</div>`;drawTimer()}
 function boardHTML(b,o){const L=S.last[b.id],lm=L&&L.turn>=S.turn-1?L:null;
@@ -640,7 +645,7 @@ function renderSide(){const R=standings();
  $('#rank').innerHTML=`<table><thead><tr><th>順位</th><th>国</th><th>勝ち点</th><th>霊石累積</th><th>保有</th></tr></thead><tbody>${R.map(r=>`<tr><td class="big">${r.rank}</td><td><b>${cl(r.id)}</b></td><td class="n big">${r.pt}</td><td class="n">${r.cum}</td><td class="n">${C(r.id).st}</td></tr>`).join('')}</tbody></table>`;
  $('#btab').innerHTML=`<table><thead><tr><th>盤</th><th>先手</th><th>後手</th><th>霊石累積</th><th>判定</th></tr></thead><tbody>${S.bs.map(b=>`<tr><td>${b.name}</td><td class="c0">${b.pl[0]}</td><td class="c1">${b.pl[1]}</td><td>${b.cum[0]} : ${b.cum[1]}</td><td>${resTxt(b)}</td></tr>`).join('')}</tbody></table>`;
  $('#log').innerHTML=S.log.map(l=>`<div class="${l.c}">${l.t}</div>`).join('')}
-function render(){renderBar();renderBoards();renderSide()}
+function render(){const y=window.scrollY;renderBar();renderBoards();renderSide();if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y)}
 function showEnd(){const R=standings();
  $('#endIn').innerHTML=`<table><thead><tr><th>順位</th><th>国</th><th>勝ち点</th><th>霊石累積</th></tr></thead><tbody>${R.map(r=>`<tr><td class="big">${r.rank}</td><td><b>${cl(r.id)}</b></td><td class="n big">${r.pt}</td><td class="n">${r.cum}</td></tr>`).join('')}</tbody></table>
   <table style="margin-top:12px"><tbody>${S.bs.map(b=>`<tr><td>${b.name} ${b.pl[0]}–${b.pl[1]}</td><td>${resTxt(b)}</td></tr>`).join('')}</tbody></table>`;
