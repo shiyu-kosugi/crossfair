@@ -330,10 +330,11 @@ function startTimer(){stopTimer();if(!S.cfg.timer)return;if(!ON)S.deadline=Date.
  tick=setInterval(()=>{if(Date.now()>=S.deadline){if(!ON)addLog(`${S.ctrl}国：時間切れ（未提出の盤は行動なし）`,'k');P={mv:{},ac:{},sel:null};submit()}else drawTimer()},250)}
 function stopTimer(){if(tick)clearInterval(tick);tick=null}
 function submit(){if(busy||!S.ctrl)return;stopTimer();
+if(ON&&!ON.ready)return;
  if(ON){sendPlan(S.phase==='move'?{...P.mv}:{...P.ac});return}
  S.plans[S.ctrl]=S.phase==='move'?{...P.mv}:{...P.ac};S.queue.shift();
  if(S.queue.length)nextInput();else{S.ctrl=null;resolve(30)}}
-function resolve(delay){busy=true;render();const s0=S;setTimeout(()=>{if(S!==s0)return;busy=false;S.phase==='move'?resolveMoves():resolveActs()},delay)}
+function resolve(delay){busy=true;render();const s0=S;setTimeout(()=>{if(S!==s0||(ON&&!ON.ready))return;busy=false;S.phase==='move'?resolveMoves():resolveActs()},delay)}
 function resolveMoves(){const s=aSide();
  for(const b of S.bs){const cid=b.pl[s];const m=C(cid).human?(S.plans[cid]||{})[b.id]:cpuMove(b,s);
   if(!m){addLog(`${b.name} ${cid}国：移動なし`,'g');continue}const[a,t]=m;
@@ -434,9 +435,9 @@ async function enterRoom(word,make,cfg,me){const msg=t=>{$('#oMsg').textContent=
   msg('');startOnline({role:'guest',id,word,me:null});return true}
  catch(e){console.error(e);msg('接続できませんでした。通信状況を確かめて、もう一度試してください。');return false}}
 function startOnline(o){leaveOnline(true);
- ON={...o,cid:myCid(),unsubs:[],sent:false,pkey:null,done:null,meta:null,seats:{},subm:[],pl:null,iv:null};
+ ON={...o,ready:false,cid:myCid(),unsubs:[],sent:false,pkey:null,done:null,meta:null,seats:{},subm:[],pl:null,iv:null};
  try{localStorage.setItem('xf-online',JSON.stringify({word:o.word}))}catch(e){}
- stopTimer();$('#ovOn').classList.remove('show');$('#ovSet').classList.remove('show');$('#ovHand').classList.remove('show');$('#ovEnd').classList.remove('show');
+ if(S){S.ctrl=null;S.queue=[]}busy=false;stopTimer();$('#ovOn').classList.remove('show');$('#ovSet').classList.remove('show');$('#ovHand').classList.remove('show');$('#ovEnd').classList.remove('show');
  ON.unsubs.push(NET.on(base()+'/meta',m=>{if(!ON)return;ON.meta=m;if(!m){leaveOnline();addLog('部屋が閉じられました','k');render();return}onMeta()}));
  ON.unsubs.push(NET.on(base()+'/seats',x=>{if(!ON)return;ON.seats=x||{};const k=Object.keys(ON.seats).find(k=>ON.seats[k]===ON.cid)||null;ON.me=k;onMeta()}));
  if(ON.role==='host'){ON.unsubs.push(NET.on(base()+'/joins',j=>hostJoins(j||{})));
@@ -461,11 +462,11 @@ function renderLobby(){const m=ON.meta,cfg=m.cfg,host=ON.role==='host';
 function hostJoins(j){if(!ON||!ON.meta||ON.meta.status!=='lobby')return;const ids=idsOf(ON.meta.cfg),taken=Object.values(ON.seats);
  for(const[jc,r]of Object.entries(j)){if(!r||taken.includes(jc))continue;if(ids.includes(r.want)&&!ON.seats[r.want]){ON.seats[r.want]=jc;taken.push(jc);NET.set(`${base()}/seats/${r.want}`,jc)}}}
 async function hostStart(){const cfg={...ON.meta.cfg,hum:{}};for(const k of Object.keys(ON.seats))cfg.hum[k]=1;
- await NET.update(base()+'/meta',{status:'play'});HIST=[];newGame(cfg)}
+ await NET.update(base()+'/meta',{status:'play'});HIST=[];ON.ready=true;newGame(cfg)}
 async function hostResume(){const st=await NET.get(base()+'/state');if(!ON)return;
  if(st&&st.j){S=JSON.parse(st.j);S.plans={};busy=false;if(S.over){render();showEnd();return}hostArm(true)}else render()}
 function pub(){if(!ON||ON.role!=='host')return;NET.set(base()+'/state',{j:JSON.stringify({...S,plans:{},ctrl:null}),pkey:S.pkey||'',busy:false})}
-function hostArm(keep){ON.done=null;ON.subm=[];ON.sent=false;S.ctrl=S.queue.includes(ON.me)?ON.me:null;if(!keep||!P)P={mv:{},ac:{},sel:null};
+function hostArm(keep){ON.ready=true;ON.done=null;ON.subm=[];ON.sent=false;S.ctrl=S.queue.includes(ON.me)?ON.me:null;if(!keep||!P)P={mv:{},ac:{},sel:null};
  if(!keep)pub();
  if(ON.pl)ON.pl();const key=S.pkey;
  ON.pl=NET.on(`${base()}/plans/${key}`,v=>{if(!ON||S.pkey!==key)return;v=v||{};ON.subm=Object.keys(v);
@@ -475,7 +476,7 @@ function hostArm(keep){ON.done=null;ON.subm=[];ON.sent=false;S.ctrl=S.queue.incl
  stopTimer();if(S.ctrl)startTimer();render()}
 function hostResolve(){if(!ON||ON.done===S.pkey)return;ON.done=S.pkey;if(ON.pl){ON.pl();ON.pl=null}
  S.ctrl=null;NET.update(base()+'/state',{busy:true});resolve(S.queue.length?30:450)}
-function guestState(v){if(!ON||!v||!v.j)return;S=JSON.parse(v.j);busy=!!v.busy;
+function guestState(v){if(!ON||!v||!v.j)return;ON.ready=true;S=JSON.parse(v.j);busy=!!v.busy;
  if(S.pkey!==ON.pkey){ON.pkey=S.pkey;ON.sent=false;ON.subm=[];P={mv:{},ac:{},sel:null};if(ON.pl)ON.pl();const key=S.pkey;
   ON.pl=NET.on(`${base()}/plans/${key}`,x=>{if(!ON||ON.pkey!==key)return;ON.subm=Object.keys(x||{});if(ON.subm.includes(ON.me)&&!ON.sent){ON.sent=true;S.ctrl=null;stopTimer()}render()})}
  S.ctrl=!S.over&&!busy&&!ON.sent&&S.queue.includes(ON.me)?ON.me:null;
@@ -576,9 +577,10 @@ $('#bar').addEventListener('click',e=>{if(e.target.closest('#bLv'))return openSe
  submit()});
 $('#hGo').onclick=()=>{$('#ovHand').classList.remove('show');startTimer();render()};
 $('#bUndo').onclick=undo;
-function openOn(){$('#oMsg').textContent='';$('#oNow').innerHTML=ON?`<p>いまの部屋：<b>${esc(ON.word)}</b>（${ON.me||'—'}国）　<button id="oLeave">部屋を抜ける</button></p>`:'';$('#ovOn').classList.add('show');$('#oWord').focus()}
+function openOn(){$('#oMsg').textContent='';$('#oNow').innerHTML=ON?`<p>いまの部屋：<b>${esc(ON.word)}</b>（${ON.me||'—'}国${ON.role==='host'?'・部屋主':''}）</p><div class="seg"><button id="oLeave">部屋を抜ける</button>${ON.role==='host'?'<button id="oKill">部屋を閉じる（全員終了）</button>':''}</div><p class="note">${ON.role==='host'?'抜けても、同じ合言葉で入り直せば続きから再開できます。部屋主が抜けている間は対戦が止まります。':'抜けても、同じ合言葉で入り直せば自分の国に戻れます。'}</p>`:'';$('#ovOn').classList.add('show');$('#oWord').focus()}
 $('#bOn').onclick=openOn;$('#oClose').onclick=()=>$('#ovOn').classList.remove('show');
-$('#ovOn').addEventListener('click',e=>{if(e.target.id==='oLeave'){leaveOnline();$('#ovOn').classList.remove('show')}});
+$('#ovOn').addEventListener('click',e=>{if(e.target.id==='oLeave'){leaveOnline();$('#ovOn').classList.remove('show')}
+ if(e.target.id==='oKill'&&ON){NET.set(base(),null);leaveOnline();$('#ovOn').classList.remove('show')}});
 $('#oJoin').onclick=()=>enterRoom($('#oWord').value,false);
 $('#oMake').onclick=()=>{const w=$('#oWord').value.trim();if(w.length<6){$('#oMsg').textContent='合言葉は6文字以上にしてください。';return}PEND=w;$('#ovOn').classList.remove('show');openSet(true)};
 $('#ovLobby').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!ON)return;
