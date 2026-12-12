@@ -153,7 +153,7 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
 .seat b{font-size:18px}.seat .me{color:var(--acc);font-weight:900}
 .onl{border:2px solid var(--acc);border-radius:99px;padding:2px 10px;font-size:14px}
 .lvp{margin:4px 0 14px}
-.lvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:6px}
+.lvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:6px}
 .lvs label{cursor:pointer}.lvs input{position:absolute;opacity:0}
 .lvs span{display:grid;gap:2px;border:2px solid var(--line);border-radius:10px;padding:10px;min-height:76px;background:var(--card)}
 .lvs small{font-size:12px;color:var(--mut);line-height:1.35}
@@ -167,7 +167,8 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
   <label><input type="radio" name="lv" value="0"><span><b>やさしい</b><small>1手だけ読む。ミスも多い</small></span></label>
   <label><input type="radio" name="lv" value="1" checked><span><b>ふつう</b><small>相手の返し手まで読む</small></span></label>
   <label><input type="radio" name="lv" value="2"><span><b>つよい</b><small>3手先まで読む</small></span></label>
-  <label><input type="radio" name="lv" value="3"><span><b>超つよい</b><small>時間いっぱい深く読み、取り合いは最後まで。召喚も先を読んで選ぶ</small></span></label></div></div>
+  <label><input type="radio" name="lv" value="3"><span><b>超つよい</b><small>時間いっぱい深く読み、取り合いは最後まで。召喚も先を読んで選ぶ</small></span></label>
+  <label><input type="radio" name="lv" value="4"><span><b>最強</b><small>局面を記憶してさらに深く読む。残りターンから霊石の勝負を逆算し、移動と召喚をまとめて考える（1盤2秒）</small></span></label></div></div>
  <div class="fr"><span>盤の数</span><select id="fN"><option value="4" selected>4盤同時（本番と同じ組み合わせ）</option><option value="2">2盤同時（転生あり）</option><option value="1">1盤（1対1）</option></select></div>
  <p class="note r4">本番の対戦表のうちA国が出る4盤です：盤① A対B（A先手）、盤⑤ E対A（A後手）、盤⑥ A対C（A先手）、盤⑨ D対A（A後手）。毎ターン2盤ずつ手番が来ます。</p>
  <div class="fr r2"><span>盤②の相手</span><select id="fOpp"><option value="C">別の国（C国）</option><option value="B">同じ国（B国）</option></select></div>
@@ -273,7 +274,7 @@ function cpuDeep(b,s,ms_=1300){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=perfor
   best=cb;const rest=sc.sort((x,y)=>y[1]-x[1]).map(x=>x[0]);order=rest.concat(order.filter(m=>!rest.includes(m)));
   if(cs>BIG/2)break}
  return best}
-function cpuMove(b,s){const lv=S.cfg.lv;if(lv>=3)return cpuDeep(b,s);
+function cpuMove(b,s){const lv=S.cfg.lv;if(lv>=4){const Pn=xplan(b,s,S.turn,S.cfg.rounds*2,C(b.pl[s]).st,2000,S.turn<=6);XPL[b.id]={turn:S.turn,a:Pn.a};return Pn.m}if(lv>=3)return cpuDeep(b,s);
  const depth=[1,2,3][lv],noise=[1.4,.3,.06][lv],cd=codes(b),dec=!!b.king;SPX=b.sp;
  const ms=gen(cd,s);ms.sort((x,y)=>ord(cd[y[1]])-ord(cd[x[1]]));let best=null,bs=-Infinity;
  for(const m of[...ms,null]){let sc;
@@ -290,6 +291,88 @@ function bestSummon(b,s,bud){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=performa
   const em=squares(b,s,t).sort((x,y)=>(att.has(x)?1:0)-(att.has(y)?1:0)||Math.abs(((x/COLS)|0)-4)-Math.abs(((y/COLS)|0)-4)).slice(0,4);
   for(const i of em){cd[i]=s*8+T.indexOf(t)+1;const v=look()-cost(t)*.45;cd[i]=0;if(STOP)return best;if(v>bs+.3){bs=v;best={k:'sum',t,sq:i}}}}
  return best}
+/* ===== 最強: 置換表＋PVS/LMR＋キラー/ヒストリー、勝利条件を読む評価、移動と召喚の同時判断 ===== */
+const XZ1=new Int32Array(81*17),XZ2=new Int32Array(81*17),XZT=new Int32Array(256),XZC=new Int32Array(256);
+{const r=()=>(Math.random()*4294967296)|0;for(let i=0;i<XZ1.length;i++){XZ1[i]=r();XZ2[i]=r()}for(let i=0;i<256;i++){XZT[i]=r();XZC[i]=r()}}
+const XTS=1<<19,XTM=XTS-1,XTK=new Int32Array(XTS),XTD=new Int8Array(XTS),XTF=new Int8Array(XTS),XTV=new Float32Array(XTS),XTB=new Int16Array(XTS);
+let XCD=null,XCUM=[0,0],XTURN=1,XTOT=40,XDEC=false,XDL=0,XSTOP=false,XN=0,XKIL=new Int32Array(256);const XHIS=new Int32Array(81*81);
+const XPL={};const XW={mat:1,mine:1.5,race0:.3,race1:1.7,ks:.4,ksq:.8,ksp:.15,sp:5,stone:.45};
+function xmines(s){let n=0;for(const m of MINES){const p=XCD[m];if(p&&cSide(p)===s)n++}return n}
+function xchild(p){const o=1-p;XTURN++;let g=0;if(XTURN<=XTOT){g=Math.min(3,xmines(o));XCUM[o]+=g}return g}
+function xunchild(p,g){XCUM[1-p]-=g;XTURN--}
+function xfinal(s){const D=XCUM[s]-XCUM[1-s];if(XDEC)return D*.1;if(D>0)return 1000+D;if(D<0)return -1000+D;return s===1?1000:-1000}
+function xev(s){const o=1-s;let sc=0,k0=-1,k1=-1,m0=0,m1=0;
+ for(let i=0;i<81;i++){const p=XCD[i];if(!p)continue;const ps=cSide(p),t=cType(p),c=i%9,adv=ps?8-c:c;let v=val(t)*XW.mat+adv*.03;
+  if(t==='P')v+=adv*.05;if(t==='K'){if(ps)k1=i;else k0=i;v=0}sc+=ps===s?v:-v}
+ for(const mm of MINES){const p=XCD[mm];if(p){if(cSide(p))m1++;else m0++}}
+ if(!XDEC){const ks=s?k1:k0,ko=s?k0:k1;if(ks<0)return -BIG;if(ko<0)return BIG;
+  for(let i=0;i<81;i++){const p=XCD[i];if(!p)continue;const ps=cSide(p),kk=ps?k0:k1,t=cType(p);if(t==='K')continue;
+   const dist=Math.max(Math.abs(((i/9)|0)-((kk/9)|0)),Math.abs(i%9-kk%9));
+   if(dist<=2){const d=t==='P'?XW.ksp:t==='Q'?XW.ksq:XW.ks;sc+=ps===s?d:-d}}}
+ const ms=s?m1:m0,mo=s?m0:m1,gs=Math.min(3,ms),go=Math.min(3,mo);sc+=(gs-go)*XW.mine;
+ if(ms>=3&&!SPX[o])sc-=XW.sp;if(mo>=3&&!SPX[s])sc+=XW.sp;
+ const left=Math.max(0,XTOT-XTURN),Rs=Math.floor(left/2),Ro=Math.ceil(left/2);
+ const D=(XCUM[s]-XCUM[o])+gs*Rs-go*Ro+(s===1?.5:-.5),prog=Math.min(1,XTURN/XTOT);
+ sc+=(XW.race0+XW.race1*prog)*Math.max(-6,Math.min(6,D));
+ return sc}
+function xqs(s,a,b,qd){if(XTURN>XTOT)return xfinal(s);const st=xev(s);if(st>=b)return st;if(st>a)a=st;if(qd<=0)return st;
+ const ms=gen(XCD,s).filter(m=>XCD[m[1]]||(cType(XCD[m[0]])==='P'&&inZone(m[1],1-s)));ms.sort((x,y)=>mvv(XCD,y,s)-mvv(XCD,x,s));
+ for(const m of ms){const tg=XCD[m[1]];if(!XDEC&&tg&&cType(tg)==='K')return BIG;
+  const u=mk(XCD,m,s),g=xchild(s);const v=-xqs(1-s,-b,-a,qd-1);xunchild(s,g);um(XCD,m,u);if(v>=b)return v;if(v>a)a=v}
+ return a}
+function xs(s,d,a,b,ply){if((++XN&1023)===0&&performance.now()>XDL)XSTOP=true;if(XSTOP)return 0;
+ if(XTURN>XTOT)return xfinal(s);if(d<=0)return xqs(s,a,b,6);
+ const a0=a;let h1=0,h2=0;for(let i=0;i<81;i++){const p=XCD[i];if(p){h1^=XZ1[i*17+p];h2^=XZ2[i*17+p]}}
+ h1^=XZT[(XTURN*2+s)&255];h2^=XZC[(XCUM[0]-XCUM[1]+128)&255]^XZT[(XTURN+97)&255];
+ const ix=h1&XTM;let ttm=-1;
+ if(XTK[ix]===h2){ttm=XTB[ix];if(XTD[ix]>=d){const v=XTV[ix],f=XTF[ix];if(f===0)return v;if(f===1&&v>a)a=v;else if(f===2&&v<b)b=v;if(a>=b)return v}}
+ const ms=gen(XCD,s);if(!ms.length)return xev(s);
+ const n=ms.length,key=new Float64Array(n);
+ for(let j=0;j<n;j++){const m=ms[j],k=m[0]*81+m[1],tg=XCD[m[1]];
+  key[j]=k===ttm?1e9:tg?1e6+ord(tg)*100-ord(XCD[m[0]]):(cType(XCD[m[0]])==='P'&&inZone(m[1],1-s))?9e5:XKIL[ply*2]===k?8e5:XKIL[ply*2+1]===k?7e5:XHIS[k]}
+ const ord_=[...Array(n).keys()].sort((x,y)=>key[y]-key[x]);
+ let best=-Infinity,bm=-1,c=0;
+ for(const j of ord_){const m=ms[j],tg=XCD[m[1]],k=m[0]*81+m[1];let v;
+  if(!XDEC&&tg&&cType(tg)==='K')v=BIG+d;
+  else{const u=mk(XCD,m,s),g=xchild(s);
+   if(c===0)v=-xs(1-s,d-1,-b,-a,ply+1);
+   else{const r=(d>=3&&c>=4&&!tg)?1:0;v=-xs(1-s,d-1-r,-a-.01,-a,ply+1);if(!XSTOP&&v>a&&(r||v<b))v=-xs(1-s,d-1,-b,-a,ply+1)}
+   xunchild(s,g);um(XCD,m,u)}
+  if(XSTOP)return 0;c++;
+  if(v>best){best=v;bm=k}if(v>a)a=v;
+  if(a>=b){if(!tg){if(XKIL[ply*2]!==k){XKIL[ply*2+1]=XKIL[ply*2];XKIL[ply*2]=k}XHIS[k]+=d*d}break}}
+ XTK[ix]=h2;XTD[ix]=d;XTV[ix]=best;XTB[ix]=bm;XTF[ix]=best<=a0?2:best>=b?1:0;
+ return best}
+function xsetup(b,turn,total){XCD=codes(b);XCUM=[b.cum[0],b.cum[1]];XTURN=turn;XTOT=total;XDEC=!!b.king;SPX=b.sp}
+function xbest(b,s,turn,total,ms_){xsetup(b,turn,total);XDL=performance.now()+ms_;XSTOP=false;XN=0;XKIL=new Int32Array(256);XHIS.fill(0);
+ let order=gen(XCD,s);order.sort((x,y)=>mvv(XCD,y,s)-mvv(XCD,x,s));order.push(null);let best=order[0],bestV=-Infinity,res=[],depth=0;
+ for(let d=1;d<=30;d++){let cb=null,cs=-Infinity;const sc=[];
+  for(const m of order){let v;
+   if(m===null){const g=xchild(s);v=-xs(1-s,d-1,-Infinity,-cs,1)-.05;xunchild(s,g)}
+   else{const tg=XCD[m[1]];if(!XDEC&&tg&&cType(tg)==='K')v=BIG*2;else{const u=mk(XCD,m,s),g=xchild(s);v=-xs(1-s,d-1,-Infinity,-cs,1);xunchild(s,g);um(XCD,m,u)}}
+   if(XSTOP)break;sc.push([m,v]);if(v>cs){cs=v;cb=m}}
+  if(XSTOP){if(sc.length&&cb!==best&&sc[0][0]===best&&cs>sc[0][1]){best=cb;bestV=cs}break}
+  best=cb;bestV=cs;depth=d;res=sc.slice().sort((x,y)=>y[1]-x[1]);const rm=res.map(x=>x[0]);order=rm.concat(order.filter(m=>!rm.includes(m)));
+  if(Math.abs(cs)>BIG/2)break}
+ return{m:best,v:bestV,d:depth,res}}
+function xlite(b){return{cells:b.cells.map(p=>p?{...p}:null),cum:[...b.cum],sp:[...b.sp],gain:[...b.gain],king:b.king}}
+function xmove(bb,s,m){if(!m)return;const[f,t]=m,p=bb.cells[f],q=bb.cells[t];if(q&&q.t==='K'&&!bb.king)bb.king={by:s};bb.cells[t]=p;bb.cells[f]=null;if(p&&p.t==='P'&&inZone(t,1-s))p.t='Q'}
+function xact(bb,s,turn,total,bud,ms_){xsetup(bb,turn,total);XDL=performance.now()+ms_;XSTOP=false;XN=0;
+ const look=()=>{const g=xchild(s);const v=-xs(1-s,2,-Infinity,Infinity,1);xunchild(s,g);return v};
+ let best={a:null,v:look()};if(XSTOP)return best;
+ const opts=[];if(canSp(bb,s))opts.push(['Q',0,'sp']);
+ if(!bb.king)for(const t of['R','B','G','N','S','P'])if(cost(t)<=bud)opts.push([t,cost(t),'sum']);
+ const att=new Set(gen(XCD,1-s).map(m=>m[1]));
+ for(const[t,c,k]of opts){const em=squares(bb,s,t).sort((x,y)=>(att.has(x)-att.has(y))||((s?(x%9===7):(x%9===1))?-1:0)-((s?(y%9===7):(y%9===1))?-1:0)||Math.abs(((x/9)|0)-4)-Math.abs(((y/9)|0)-4)).slice(0,3);
+  for(const i of em){XCD[i]=s*8+T.indexOf(t)+1;const v=look()-c*XW.stone+(k==='sp'?.5:0);XCD[i]=0;if(XSTOP)return best;if(v>best.v+.2)best={a:k==='sp'?{k:'sp',sq:i}:{k:'sum',t,sq:i},v}}}
+ return best}
+function xplan(b,s,turn,total,bud,ms_,rnd){const R=xbest(b,s,turn,total,ms_*.65);
+ let cands=(R.res.length?R.res:[[R.m,R.v]]).filter(x=>x[1]>=R.v-1.5).slice(0,4).map(x=>x[0]);if(!cands.includes(R.m))cands.unshift(R.m);
+ const per=Math.max(60,ms_*.35/cands.length),out=[];
+ for(const m of cands){const bb=xlite(b);xmove(bb,s,m);const r=xact(bb,s,turn,total,bud,per);out.push({m,a:r.a,v:r.v})}
+ out.sort((x,y)=>y.v-x.v);let pick=out[0];
+ if(rnd){const near=out.filter(x=>x.v>=out[0].v-.25);pick=near[Math.floor(Math.random()*near.length)]}
+ return{m:pick.m,a:pick.a,v:R.v,d:R.d}}
 const legalFrom=(b,i)=>{const p=b.cells[i];if(!p)return[];return gen(codes(b),p.s).filter(m=>m[0]===i).map(m=>m[1])};
 const pawnRow=(b,s,r)=>{for(let c=0;c<COLS;c++){const p=b.cells[r*COLS+c];if(p&&p.s===s&&p.t==='P')return true}return false};
 const okSq=(b,s,t,i)=>!b.cells[i]&&inZone(i,s)&&!(t==='P'&&pawnRow(b,s,(i/COLS)|0));
@@ -366,6 +449,7 @@ function cpuActs(cid){const acts={},used=new Set();let bud=C(cid).st;
     const free=c.b.king||surplus(c.b,c.b.pl.indexOf(cid))-val(c.p.t)>3;
     if(free&&squares(b,s,c.p.t).length&&(!src||val(c.p.t)>val(src.p.t)))src=c}
    if(src){used.add(src.p.id);acts[b.id]={k:'re',pid:src.p.id,sq:pickSq(b,s,squares(b,s,src.p.t))};continue}}
+  if(S.cfg.lv>=4){const pl=XPL[b.id];if(pl&&pl.turn===S.turn){const a=pl.a;if(!a)continue;const t=a.k==='sp'?'Q':a.t;if(okSq(b,s,t,a.sq)&&(a.k==='sp'?canSp(b,s):cost(t)<=bud)){if(a.k==='sum')bud-=cost(t);acts[b.id]=a;continue}}}
   if(S.cfg.lv>=3){const bsm=bestSummon(b,s,bud);if(bsm){bud-=cost(bsm.t);acts[b.id]=bsm}continue}
   let t=bud>=10?'R':bud>=9?'B':bud>=6?'G':bud>=5?'S':null;
   if(t&&t!=='R'&&n<1&&Math.random()<.35)t=null;
@@ -462,7 +546,7 @@ function renderLobby(){const m=ON.meta,cfg=m.cfg,host=ON.role==='host';
  const seats=idsOf(cfg).map(c=>{const who=ON.seats[c];const lab=who?(who===ON.cid?'<span class="me">あなた</span>':(who===m.hostId?'部屋主':'参加中')):'空き（開始時はCPU）';
   const btn=!host&&!ON.me&&!who?`<button data-seat="${c}" class="go">この国で参加</button>`:'';
   return `<div class="seat"><span><b>${c}国</b>　${lab}</span>${btn}</div>`}).join('');
- $('#lbIn').innerHTML=`<p>合言葉：<b>${esc(ON.word)}</b></p><p class="note">${pairs}／${cfg.rounds}ラウンド／制限時間${cfg.timer?'あり':'なし'}／CPU：${['やさしい','ふつう','つよい','超つよい'][cfg.lv]}</p>${seats}
+ $('#lbIn').innerHTML=`<p>合言葉：<b>${esc(ON.word)}</b></p><p class="note">${pairs}／${cfg.rounds}ラウンド／制限時間${cfg.timer?'あり':'なし'}／CPU：${['やさしい','ふつう','つよい','超つよい','最強'][cfg.lv]}</p>${seats}
   <p class="note">${host?'参加者がそろったら「この顔ぶれで開始」を押してください。':ON.me?'部屋を作った人が開始するのを待っています。':'担当する国を選んでください。'}</p>`;
  $('#lbAct').innerHTML=host?'<button id="lbClose">部屋を閉じる</button><button class="go" id="lbStart">この顔ぶれで開始</button>':'<button id="lbLeave">退出</button>'}
 function hostJoins(j){if(!ON||!ON.meta||ON.meta.status!=='lobby')return;const ids=idsOf(ON.meta.cfg),taken=Object.values(ON.seats);
@@ -508,7 +592,7 @@ function renderBar(){const v=view(),s=aSide(),ph=S.over?'終了':busy?'処理中
   const ids=Object.values(P.ac).filter(a=>a&&a.k==='re'&&a.pid!=null).map(a=>a.pid);if(new Set(ids).size<ids.length)w+=' <span class="warn">同じ駒を2盤で転生指定（両方失敗）</span>'}
  const act=S.ctrl?actBoards(S.ctrl).map(b=>b.name).join('・'):'';
  $('#barIn').innerHTML=`<span class="tn">ターン ${Math.min(S.turn,S.cfg.rounds*2)} / ${S.cfg.rounds*2}</span><span>${SN[s]}ターン</span><span class="ph">${ph}</span>
-  ${S.ctrl?`<span>入力中：<b>${S.ctrl}国</b>（手番：${act}）</span>`:''}<span class="tm" id="tm"></span>${S.cs.some(c=>!c.human)?(ON?`<span class="note">CPU：${['やさしい','ふつう','つよい','超つよい'][S.cfg.lv]}</span>`:`<button class="lvc" id="bLv">CPU：${['やさしい','ふつう','つよい','超つよい'][S.cfg.lv]}</button>`):''}${w}${onBar()}
+  ${S.ctrl?`<span>入力中：<b>${S.ctrl}国</b>（手番：${act}）</span>`:''}<span class="tm" id="tm"></span>${S.cs.some(c=>!c.human)?(ON?`<span class="note">CPU：${['やさしい','ふつう','つよい','超つよい','最強'][S.cfg.lv]}</span>`:`<button class="lvc" id="bLv">CPU：${['やさしい','ふつう','つよい','超つよい','最強'][S.cfg.lv]}</button>`):''}${w}${onBar()}
   <button id="bSub" ${!S.ctrl||busy||S.over?'disabled':''}>${S.phase==='move'?'移動を提出':'アクションを提出'}</button>
   <div class="stones">${S.cs.map(c=>`<span class="${c.id===v?'me':''}"><b>${cl(c.id)}</b> 霊石 ${c.st}</span>`).join('')}</div>`;drawTimer()}
 function boardHTML(b,o){const L=S.last[b.id],lm=L&&L.turn>=S.turn-1?L:null;
