@@ -32,7 +32,7 @@ header nav{display:flex;gap:8px;flex-wrap:wrap}
 header nav button{background:#3d2d6b;border-color:#5a4891;color:#fff}
 </style>
 <header><div class="wrap">
- <div><h1>クロスフェアー 練習盤</h1><p>第3次決闘マスターイベント「召喚士のチェス」— 1盤・2盤同時（転生あり）の練習用（12/12 訂正版ルール）</p></div>
+ <div><h1>クロスフェアー 練習盤</h1><p>第3次決闘マスターイベント「召喚士のチェス」— 1盤・2盤・4盤同時（転生あり）の練習用（12/12 訂正版ルール）</p></div>
  <nav><button id="bOn">オンライン対戦</button><button id="bNew">新しいゲーム</button><button id="bUndo">1ターン戻す</button><button id="bRules">ルール早見表</button></nav>
 </div></header>
 
@@ -53,6 +53,9 @@ header nav button{background:#3d2d6b;border-color:#5a4891;color:#fff}
 <style>
 #boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:18px;padding-block:16px}
 #boards.one{grid-template-columns:minmax(0,640px);justify-content:center}
+#boards.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:820px){#boards.four{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:1560px){#boards.four{grid-template-columns:repeat(4,minmax(0,1fr))}main.wrap{max-width:1880px}}
 .bc{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card)}
 .bc.on{border:2px solid var(--acc)}
 .bh{display:flex;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;font-size:14px;margin-bottom:6px}
@@ -164,9 +167,10 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
   <label><input type="radio" name="lv" value="1" checked><span><b>ふつう</b><small>相手の返し手まで読む</small></span></label>
   <label><input type="radio" name="lv" value="2"><span><b>つよい</b><small>3手先まで読む</small></span></label>
   <label><input type="radio" name="lv" value="3"><span><b>超つよい</b><small>時間いっぱい深く読み、取り合いは最後まで。召喚も先を読んで選ぶ</small></span></label></div></div>
- <div class="fr"><span>盤の数</span><select id="fN"><option value="2">2盤同時（転生あり）</option><option value="1">1盤（1対1）</option></select></div>
+ <div class="fr"><span>盤の数</span><select id="fN"><option value="4" selected>4盤同時（本番と同じ組み合わせ）</option><option value="2">2盤同時（転生あり）</option><option value="1">1盤（1対1）</option></select></div>
+ <p class="note r4">本番の対戦表のうちA国が出る4盤です：盤① A対B（A先手）、盤⑤ E対A（A後手）、盤⑥ A対C（A先手）、盤⑨ D対A（A後手）。毎ターン2盤ずつ手番が来ます。</p>
  <div class="fr r2"><span>盤②の相手</span><select id="fOpp"><option value="C">別の国（C国）</option><option value="B">同じ国（B国）</option></select></div>
- <div class="fr"><span>盤①のA国</span><select id="fS0"><option value="0">先手（左・青）</option><option value="1">後手（右・赤）</option></select></div>
+ <div class="fr r12"><span>盤①のA国</span><select id="fS0"><option value="0">先手（左・青）</option><option value="1">後手（右・赤）</option></select></div>
  <div class="fr r2"><span>盤②のA国</span><select id="fS1"><option value="0">先手（左・青）</option><option value="1" selected>後手（右・赤）</option></select></div>
  <p class="note r2">手番の盤ごとに1駒ずつ動かせます。両方先手（または両方後手）なら、手番のたびに2盤を同時に指します。先手と後手を混ぜると、毎ターン片方の盤だけが手番になります。本番は4盤のうち2盤が先手、2盤が後手で、毎ターン2盤を同時に指します。</p>
  <div class="fr" id="rowHum"><span>人間が担当</span><div class="hs" id="fHum"></div></div>
@@ -193,7 +197,7 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
 
 <script>
 {
-const ROWS=9,COLS=9,N=81,RL='abcdefghi',BN='①②',T='PNRBSGQK';
+const ROWS=9,COLS=9,N=81,RL='abcdefghi',BN='①②③④⑤⑥⑦⑧⑨⑩',T='PNRBSGQK';
 const INFO={P:['兵鬼','兵',2,1],N:['騎獣','騎',6,3],R:['戦搭','搭',10,6],B:['妖魔','魔',9,5],S:['銀竜','銀',5,3.5],G:['金龍','金',6,4],Q:['神将','将',0,9],K:['霊王','王',0,0]};
 const nm=t=>INFO[t][0],ch=t=>INFO[t][1],cost=t=>INFO[t][2],val=t=>INFO[t][3];
 const D8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
@@ -304,13 +308,12 @@ function standings(){const rows=S.cs.map(c=>({id:c.id,pt:0,cum:0,beat:{}}));cons
 /* ---------- flow ---------- */
 function addLog(t,c=''){S.log.unshift({t,c});if(S.log.length>600)S.log.length=600}
 const snap=()=>JSON.stringify({...S,log:[]});
-function save(){if(ON)return;try{localStorage.setItem('xfair-v5',JSON.stringify({S,H:HIST.slice(-100)}))}catch(e){}}
+function save(){if(ON)return;try{localStorage.setItem('xfair-v6',JSON.stringify({S,H:HIST.slice(-100)}))}catch(e){}}
 function newGame(cfg){stopTimer();
- const p1=cfg.s0?['B','A']:['A','B'],o=cfg.n===2?cfg.opp:null,p2=o&&(cfg.s1?[o,'A']:['A',o]);
- const pairs=cfg.n===2?[p1,p2]:[p1],ids=[...new Set(pairs.flat())].sort();
+ const pairs=pairsOf(cfg),names=namesOf(cfg),ids=[...new Set(pairs.flat())].sort();
  S={cfg,cs:ids.map(id=>({id,st:0,human:!!cfg.hum[id]})),bs:[],turn:1,phase:'move',nid:1,last:{},log:[],queue:[],plans:{},ctrl:null,over:false};
  if(!humans().length)C('A').human=true;
- pairs.forEach((pl,k)=>S.bs.push({id:k,name:'盤'+BN[k],pl,cells:initCells(),cum:[0,0],gain:[0,0],sp:[false,false],king:null}));
+ pairs.forEach((pl,k)=>S.bs.push({id:k,name:names[k],pl,cells:initCells(),cum:[0,0],gain:[0,0],sp:[false,false],king:null}));
  HIST=[];$('#ovEnd').classList.remove('show');
  addLog(`ゲーム開始：${S.bs.map(b=>`${b.name} ${b.pl[0]}（先手）vs ${b.pl[1]}（後手）`).join('、')}／${cfg.rounds}ラウンド`,'h');
  beginTurn()}
@@ -414,7 +417,9 @@ function myCid(){let c=null;try{c=localStorage.getItem('xf-cid')}catch(e){}
  if(!c){c=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36)).replace(/-/g,'');try{localStorage.setItem('xf-cid',c)}catch(e){}}return c}
 async function roomId(w){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('crossfair|'+w.trim().normalize('NFKC')));
  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,32)}
-function pairsOf(cfg){const p1=cfg.s0?['B','A']:['A','B'],o=cfg.n===2?cfg.opp:null,p2=o&&(cfg.s1?[o,'A']:['A',o]);return cfg.n===2?[p1,p2]:[p1]}
+const P4=[[['A','B'],0],[['E','A'],4],[['A','C'],5],[['D','A'],8]];
+function pairsOf(cfg){if(cfg.n===4)return P4.map(x=>x[0]);const p1=cfg.s0?['B','A']:['A','B'],o=cfg.n===2?cfg.opp:null,p2=o&&(cfg.s1?[o,'A']:['A',o]);return cfg.n===2?[p1,p2]:[p1]}
+const namesOf=cfg=>cfg.n===4?P4.map(x=>'盤'+BN[x[1]]):pairsOf(cfg).map((p,k)=>'盤'+BN[k]);
 const idsOf=cfg=>[...new Set(pairsOf(cfg).flat())].sort();
 const base=()=>`rooms/${ON.id}`;
 async function enterRoom(word,make,cfg,me){const msg=t=>{$('#oMsg').textContent=t};
@@ -452,7 +457,7 @@ function onMeta(){if(!ON||!ON.meta)return;const st=ON.meta.status;
  if(st==='lobby'){renderLobby();$('#ovLobby').classList.add('show')}
  else{$('#ovLobby').classList.remove('show');if(ON.role==='guest'&&!ON.me){leaveOnline();$('#oMsg').textContent='この部屋の対戦は始まっていて、あなたの席がありません。';$('#ovOn').classList.add('show')}}}
 function renderLobby(){const m=ON.meta,cfg=m.cfg,host=ON.role==='host';
- const pairs=pairsOf(cfg).map((p,k)=>`盤${BN[k]} ${p[0]}国（先手）vs ${p[1]}国（後手）`).join('／');
+ const nmz=namesOf(cfg),pairs=pairsOf(cfg).map((p,k)=>`${nmz[k]} ${p[0]}国（先手）vs ${p[1]}国（後手）`).join('／');
  const seats=idsOf(cfg).map(c=>{const who=ON.seats[c];const lab=who?(who===ON.cid?'<span class="me">あなた</span>':(who===m.hostId?'部屋主':'参加中')):'空き（開始時はCPU）';
   const btn=!host&&!ON.me&&!who?`<button data-seat="${c}" class="go">この国で参加</button>`:'';
   return `<div class="seat"><span><b>${c}国</b>　${lab}</span>${btn}</div>`}).join('');
@@ -484,9 +489,9 @@ function guestState(v){if(!ON||!v||!v.j)return;ON.ready=true;S=JSON.parse(v.j);b
 function sendPlan(plan){const key=S.pkey,me=S.ctrl;ON.sent=true;S.ctrl=null;
  NET.set(`${base()}/plans/${key}/${me}`,JSON.stringify(plan)).catch(e=>{console.error(e);ON.sent=false;S.ctrl=me;render();alertBar('送信に失敗しました。もう一度「提出」を押してください。')});render()}
 function alertBar(t){$('#barIn').insertAdjacentHTML('beforeend',`<span class="warn">${esc(t)}</span>`)}
-function loadLocal(){S=null;HIST=[];try{const d=JSON.parse(localStorage.getItem('xfair-v5')||'null');if(d&&d.S&&d.S.bs){S=d.S;HIST=d.H||[]}}catch(e){S=null}
+function loadLocal(){S=null;HIST=[];try{const d=JSON.parse(localStorage.getItem('xfair-v6')||'null');if(d&&d.S&&d.S.bs){S=d.S;HIST=d.H||[]}}catch(e){S=null}
  if(S){if(S.over){render();showEnd()}else if(S.queue&&S.queue.length)nextInput();else{S.ctrl=null;render();resolve(200)}}
- else newGame({n:2,opp:'C',s0:0,s1:1,hum:{A:1},lv:1,rounds:20,timer:false})}
+ else newGame({n:4,opp:'C',s0:0,s1:1,hum:{A:1},lv:1,rounds:20,timer:false})}
 
 /* ---------- UI ---------- */
 const view=()=>ON&&ON.me?ON.me:S.ctrl||humans()[0];
@@ -525,7 +530,7 @@ function boardHTML(b,o){const L=S.last[b.id],lm=L&&L.turn>=S.turn-1?L:null;
  return h+'</div>'}
 function resTxt(b){const r=result(b);return `${b.pl[r.w]}国の勝ち（${['','霊王','霊石','後手'][r.c]}・${r.pt}点）${b.king?' 確定':''}`}
 function panel(b,s,act){if(S.over)return'';
- if(!act)return `<div class="ap note">${S.ctrl&&!busy?`この盤は${b.pl[aSide()]}国（${SN[aSide()]}）の手番なので動かせません。ただし、この盤の駒は、もう一方の盤のアクションで転生に使えます。`:''}</div>`;
+ if(!act)return `<div class="ap note">${S.ctrl&&!busy?`この盤は${b.pl[aSide()]}国（${SN[aSide()]}）の手番なので動かせません。ただし、この盤の駒は、他の盤のアクションで転生に使えます。`:''}</div>`;
  if(busy)return'';
  if(S.phase==='move'){const m=P.mv[b.id];
   return `<div class="ap">${m?`<div>予定：<b>${nm(b.cells[m[0]].t)} ${sqName(m[0])}→${sqName(m[1])}</b> <button data-x="${b.id}" style="min-height:36px;padding:2px 10px">取消</button></div>`:'<div class="note">この盤で1駒動かせます：自分の駒（下線）→ 移動先をクリック。動かさなくても提出できます。</div>'}</div>`}
@@ -539,7 +544,7 @@ function panel(b,s,act){if(S.over)return'';
  if(!sp&&!b.sp[s])h+='<div class="note">特殊召喚：直前の相手ターンに相手がこの盤で霊石3個を獲得したときのみ。</div>';
  return h+'</div>'}
 function renderBoards(){const v=view(),s=aSide(),list=myBoards(v);
- $('#boards').className=list.length===1?'one':'';
+ $('#boards').className=list.length===1?'one':list.length===4?'four':'';
  $('#boards').innerHTML=list.map(b=>{const ms=b.pl.indexOf(v),act=!!S.ctrl&&S.ctrl===v&&b.pl[s]===v;
   return `<div class="bc${act?' on':''}"><div class="bh"><span><b>${b.name}</b> <span class="c0">${cl(b.pl[0])}・先手</span> vs <span class="c1">${cl(b.pl[1])}・後手</span></span>
    <span>${v}国は<span class="c${ms}">${SN[ms]}</span></span></div>
@@ -589,10 +594,10 @@ $('#ovLobby').addEventListener('click',e=>{const b=e.target.closest('button');if
  if(b.id==='lbClose'){NET.set(base(),null);leaveOnline();return}
  if(b.id==='lbLeave'){const me=ON.me,id=base(),c=ON.cid;NET.set(`${id}/joins/${c}`,null);if(me)NET.set(`${id}/seats/${me}`,null);leaveOnline()}});
 $('#bRules').onclick=()=>$('#rules').scrollIntoView({behavior:'smooth'});
-function ids(){const n=+$('#fN').value;return n===2&&$('#fOpp').value==='C'?['A','B','C']:['A','B']}
+function ids(){const n=+$('#fN').value;return n===4?[...'ABCDE']:n===2&&$('#fOpp').value==='C'?['A','B','C']:['A','B']}
 function drawHum(h){$('#fHum').innerHTML=ids().map(id=>`<label><input type="checkbox" value="${id}" ${h[id]?'checked':''}> ${id}国</label>`).join('');
  const pv=$('#fMe2').value||'A';$('#fMe2').innerHTML=ids().map(id=>`<option value="${id}" ${id===pv?'selected':''}>${id}国</option>`).join('');
- document.querySelectorAll('.r2').forEach(el=>el.style.display=$('#fN').value==='2'?'':'none')}
+ const nv=$('#fN').value;document.querySelectorAll('.r2').forEach(el=>el.style.display=nv==='2'?'':'none');document.querySelectorAll('.r12').forEach(el=>el.style.display=nv==='4'?'none':'');document.querySelectorAll('.r4').forEach(el=>el.style.display=nv==='4'?'':'none')}
 $('#fN').onchange=$('#fOpp').onchange=()=>{const h={};document.querySelectorAll('#fHum input:checked').forEach(c=>h[c.value]=1);drawHum(h)};
 let PEND=null,SETON=false;
 function openSet(online){SETON=online===true;$('#setT').textContent=SETON?`部屋の設定（合言葉：${PEND}）`:'ゲームの設定';$('#fGo').textContent=SETON?'部屋を作る':'この設定で開始';
@@ -616,7 +621,7 @@ $('#mvs').innerHTML='PNRBSGQK'.split('').map(t=>{const[sl,vs]=MV[t],m={};
  return `<div class="mv"><b>${nm(t)}</b> ${cost(t)?`— 霊石${cost(t)}`:t==='Q'?'— 覚醒・特殊召喚のみ':'— 召喚不可'}${h}</div></div>`}).join('');
 
 let ONW=null;try{ONW=JSON.parse(localStorage.getItem('xf-online')||'null')}catch(e){}
-let had=false;try{had=!!localStorage.getItem('xfair-v5')}catch(e){}
+let had=false;try{had=!!localStorage.getItem('xfair-v6')}catch(e){}
 loadLocal();
 if(ONW&&ONW.word){$('#oWord').value=ONW.word;enterRoom(ONW.word,false).then(ok=>{if(!ok){try{localStorage.removeItem('xf-online')}catch(e){}$('#ovOn').classList.add('show')}})}
 else if(!had)openSet()
