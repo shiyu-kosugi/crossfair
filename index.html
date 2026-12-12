@@ -159,6 +159,8 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
 .fr select,.fr input{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:4px 8px;font-size:16px}
 .hs{display:flex;flex-wrap:wrap;gap:6px}
 .hs label{border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:flex;gap:6px;align-items:center}
+#fAtt select{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:2px 6px;font-size:16px}
+#fAtt select.hos{color:var(--acc);font-weight:700}#fAtt select.fri{color:var(--p0);font-weight:700}
 .act{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 .go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:900}
 .seat{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0;background:var(--card)}
@@ -193,6 +195,8 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
  <p class="note" id="noteHum">チェックしない国はCPUです。2国以上にチェックすると、同じ画面で交代して入力します。</p>
  <div class="fr" id="rowMe2" style="display:none"><span>あなたの国</span><select id="fMe2"></select></div>
  <p class="note" id="noteMe2" style="display:none">他の国は、同じ合言葉で入ってきた人が担当します。開始時に空いている国はCPUになります。</p>
+ <div class="fr"><span>人間の国への態度</span><div class="hs" id="fAtt"></div></div>
+ <p class="note">CPUが担当する国の、人間の国との盤での振る舞いです。<b>敵対的</b>＝その盤を最優先にして霊石と駒を集め、霊王を狙う。<b>友好的</b>＝霊王を取らず、鉱脈もあまり争わず、その盤では召喚しない（駒は他の盤へ転生させる）。</p>
  <div class="fr"><span>ラウンド数</span><input id="fRounds" type="number" min="1" max="200" value="20"></div>
  <p class="note">1ラウンド＝先手ターン＋後手ターン。本番は約6時間。</p>
  <div class="fr"><span>制限時間</span><select id="fTimer"><option value="0">なし</option><option value="1">本番どおり（移動5分・アクション3分）</option></select></div>
@@ -229,7 +233,8 @@ const aSide=()=>S.turn%2?0:1;
 const actBoards=cid=>S.bs.filter(b=>b.pl[aSide()]===cid);
 const myBoards=cid=>S.bs.filter(b=>b.pl.includes(cid));
 const humans=()=>S.cs.filter(c=>c.human).map(c=>c.id);
-const cl=id=>`${id}国${C(id).human?'':'（CPU）'}`;
+const AGN={hos:'・敵対',fri:'・友好'};
+const cl=id=>`${id}国${C(id).human?'':`（CPU${(S.cfg.att&&AGN[S.cfg.att[id]])||''}）`}`;
 
 /* ---------- engine ---------- */
 function initCells(){const a=Array(N).fill(null);const put=(r,c,t,s)=>{a[r*COLS+c]={t,s,id:S.nid++}};
@@ -246,12 +251,21 @@ function gen(cd,s){const out=[],dir=s?-1:1;
 function mk(cd,m,s){const p=cd[m[0]],cap=cd[m[1]];cd[m[1]]=cType(p)==='P'&&inZone(m[1],1-s)?s*8+7:p;cd[m[0]]=0;return[cap,p]}
 function um(cd,m,u){cd[m[0]]=u[1];cd[m[1]]=u[0]}
 let SPX=[true,true],DL=0,NODES=0,STOP=false;
+let AG={me:-1,mode:'nor'};
+const kc=(s,v)=>AG.mode==='fri'&&s===AG.me?-30:v;
+function setAg(b,s){AG={me:-1,mode:'nor'};if(!S||!S.cs||!S.cfg||!S.cfg.att)return;const cid=b.pl[s],op=C(b.pl[1-s]),m=S.cfg.att[cid];if(m&&m!=='nor'&&op&&op.human&&!C(cid).human)AG={me:s,mode:m}}
+function clrAg(){AG={me:-1,mode:'nor'}}
+function agTerm(cd,s){if(AG.mode==='nor')return 0;const me=AG.me,op=1-me;let t=0;
+ if(AG.mode==='hos'){let kk=-1;for(let i=0;i<N;i++){const p=cd[i];if(p&&cSide(p)===op&&cType(p)==='K'){kk=i;break}}
+  if(kk>=0){const kr=(kk/COLS)|0,kq=kk%COLS;for(let i=0;i<N;i++){const p=cd[i];if(!p||cSide(p)!==me||cType(p)==='K')continue;const d=Math.max(Math.abs(((i/COLS)|0)-kr),Math.abs(i%COLS-kq));if(d<=3)t+=(4-d)*.12}}}
+ else{let mm=0;for(let i=0;i<N;i++){const p=cd[i];if(!p||cSide(p)!==me)continue;const c=i%COLS,adv=me?8-c:c;if(adv>4)t-=.15*(adv-4);if(MINES.includes(i))mm++}t-=Math.min(3,mm)*1.6}
+ return s===me?t:-t}
 function ev(cd,s,dec){let sc=0,k0=0,k1=0,m0=0,m1=0;
  for(let i=0;i<N;i++){const p=cd[i];if(!p)continue;const ps=cSide(p),t=cType(p),c=i%COLS,adv=ps?8-c:c;let v=val(t)+adv*.03;
   if(t==='P')v+=adv*.05;if(t==='K'){ps?k1=1:k0=1;v=0}sc+=ps===s?v:-v}
  for(const m of MINES){const p=cd[m];if(p)cSide(p)?m1++:m0++}
  const mo=s?m1:m0,mp=s?m0:m1;sc+=(Math.min(3,mo)-Math.min(3,mp))*MW;
- if(mo>=3&&!SPX[1-s])sc-=5;if(mp>=3&&!SPX[s])sc+=5;
+ if(mo>=3&&!SPX[1-s])sc-=5;if(mp>=3&&!SPX[s])sc+=5;sc+=agTerm(cd,s);
  if(!dec){if(!(s?k1:k0))sc-=BIG;if(!(s?k0:k1))sc+=BIG}
  return sc}
 const ord=p=>p?(cType(p)==='K'?100:val(cType(p))):0;
@@ -259,14 +273,14 @@ function nmx(cd,s,d,a,b,dec){if(d<=0)return ev(cd,s,dec);
  const ms=gen(cd,s);if(!ms.length)return ev(cd,s,dec);
  ms.sort((x,y)=>ord(cd[y[1]])-ord(cd[x[1]]));let best=-Infinity;
  for(const m of ms){const tg=cd[m[1]];let sc;
-  if(!dec&&tg&&cType(tg)==='K')sc=BIG+d;else{const u=mk(cd,m,s);sc=-nmx(cd,1-s,d-1,-b,-a,dec);um(cd,m,u)}
+  if(!dec&&tg&&cType(tg)==='K')sc=kc(s,BIG+d);else{const u=mk(cd,m,s);sc=-nmx(cd,1-s,d-1,-b,-a,dec);um(cd,m,u)}
   if(sc>best)best=sc;if(best>a)a=best;if(a>=b)break}
  return best}
 /* 超つよい: 反復深化＋静止探索（駒の取り合いを最後まで読む）＋時間制限 */
 const mvv=(cd,m,s)=>(cd[m[1]]?ord(cd[m[1]])*10-ord(cd[m[0]]):0)+(cType(cd[m[0]])==='P'&&inZone(m[1],1-s)?80:0);
 function qs(cd,s,a,b,dec,qd){const st=ev(cd,s,dec);if(st>=b)return st;if(st>a)a=st;if(qd<=0)return st;
  const ms=gen(cd,s).filter(m=>cd[m[1]]||(cType(cd[m[0]])==='P'&&inZone(m[1],1-s)));ms.sort((x,y)=>mvv(cd,y,s)-mvv(cd,x,s));
- for(const m of ms){const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')return BIG;
+ for(const m of ms){const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K'){if(kc(s,1)>0)return BIG;continue}
   const u=mk(cd,m,s);const sc=-qs(cd,1-s,-b,-a,dec,qd-1);um(cd,m,u);if(sc>=b)return sc;if(sc>a)a=sc}
  return a}
 function deep(cd,s,d,a,b,dec){if((++NODES&1023)===0&&performance.now()>DL)STOP=true;if(STOP)return 0;
@@ -274,7 +288,7 @@ function deep(cd,s,d,a,b,dec){if((++NODES&1023)===0&&performance.now()>DL)STOP=t
  const ms=gen(cd,s);if(!ms.length)return ev(cd,s,dec);
  ms.sort((x,y)=>mvv(cd,y,s)-mvv(cd,x,s));let best=-Infinity;
  for(const m of ms){const tg=cd[m[1]];let sc;
-  if(!dec&&tg&&cType(tg)==='K')sc=BIG+d;else{const u=mk(cd,m,s);sc=-deep(cd,1-s,d-1,-b,-a,dec);um(cd,m,u)}
+  if(!dec&&tg&&cType(tg)==='K')sc=kc(s,BIG+d);else{const u=mk(cd,m,s);sc=-deep(cd,1-s,d-1,-b,-a,dec);um(cd,m,u)}
   if(STOP)return 0;if(sc>best)best=sc;if(best>a)a=best;if(a>=b)break}
  return best}
 function cpuDeep(b,s,ms_=1300){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=performance.now()+ms_;STOP=false;NODES=0;
@@ -282,7 +296,7 @@ function cpuDeep(b,s,ms_=1300){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=perfor
  for(let d=1;d<=8;d++){let cb=null,cs=-Infinity;const sc=[];
   for(const m of order){let v;
    if(m===null)v=-deep(cd,1-s,d-1,-Infinity,-cs,dec)-.05;
-   else{const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')v=BIG*2;else{const u=mk(cd,m,s);v=-deep(cd,1-s,d-1,-Infinity,-cs,dec);um(cd,m,u)}}
+   else{const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')v=kc(s,BIG*2);else{const u=mk(cd,m,s);v=-deep(cd,1-s,d-1,-Infinity,-cs,dec);um(cd,m,u)}}
    if(STOP)break;sc.push([m,v]);if(v>cs){cs=v;cb=m}}
   if(STOP){if(cb!==null&&sc.length&&sc[0][0]===best&&cb!==best&&cs>sc[0][1])best=cb;break}
   best=cb;const rest=sc.sort((x,y)=>y[1]-x[1]).map(x=>x[0]);order=rest.concat(order.filter(m=>!rest.includes(m)));
@@ -290,12 +304,13 @@ function cpuDeep(b,s,ms_=1300){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=perfor
  return best}
 function isBg(b){return S&&S.cfg&&S.cfg.n===10&&!!S.cs&&!b.pl.some(c=>C(c).human)}
 function bLv(b){if(!S.cfg||S.cfg.n!==10||S.cfg.bg==='same')return S.cfg.lv;return isBg(b)?Math.min(1,S.cfg.lv):S.cfg.lv}
-function cpuMove(b,s){const lv=bLv(b);if(lv>=4){const Pn=xplan(b,s,S.turn,S.cfg.rounds*2,C(b.pl[s]).st,2000,S.turn<=6);XPL[b.id]={turn:S.turn,a:Pn.a};return Pn.m}if(lv>=3)return cpuDeep(b,s);
+function cpuMove(b,s){setAg(b,s);try{return cpuMove0(b,s)}finally{clrAg()}}
+function cpuMove0(b,s){const lv=bLv(b);if(lv>=4){const Pn=xplan(b,s,S.turn,S.cfg.rounds*2,C(b.pl[s]).st,2000,S.turn<=6);XPL[b.id]={turn:S.turn,a:Pn.a};return Pn.m}if(lv>=3)return cpuDeep(b,s);
  const depth=[1,2,3][lv],noise=[1.4,.3,.06][lv],cd=codes(b),dec=!!b.king;SPX=b.sp;
  const ms=gen(cd,s);ms.sort((x,y)=>ord(cd[y[1]])-ord(cd[x[1]]));let best=null,bs=-Infinity;
  for(const m of[...ms,null]){let sc;
   if(m===null)sc=-nmx(cd,1-s,depth-1,-Infinity,-(bs-noise),dec)-.05;
-  else{const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')sc=BIG*2;else{const u=mk(cd,m,s);sc=-nmx(cd,1-s,depth-1,-Infinity,-(bs-noise),dec);um(cd,m,u)}}
+  else{const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')sc=kc(s,BIG*2);else{const u=mk(cd,m,s);sc=-nmx(cd,1-s,depth-1,-Infinity,-(bs-noise),dec);um(cd,m,u)}}
   sc+=Math.random()*noise;if(sc>bs){bs=sc;best=m}}
  return best}
 /* 超つよい: 召喚する駒と場所を、置いた後の局面を読んで選ぶ */
@@ -325,7 +340,7 @@ function xev(s){const o=1-s;let sc=0,k0=-1,k1=-1,m0=0,m1=0;
   for(let i=0;i<81;i++){const p=XCD[i];if(!p)continue;const ps=cSide(p),kk=ps?k0:k1,t=cType(p);if(t==='K')continue;
    const dist=Math.max(Math.abs(((i/9)|0)-((kk/9)|0)),Math.abs(i%9-kk%9));
    if(dist<=2){const d=t==='P'?XW.ksp:t==='Q'?XW.ksq:XW.ks;sc+=ps===s?d:-d}}}
- const ms=s?m1:m0,mo=s?m0:m1,gs=Math.min(3,ms),go=Math.min(3,mo);sc+=(gs-go)*XW.mine;
+ const ms=s?m1:m0,mo=s?m0:m1,gs=Math.min(3,ms),go=Math.min(3,mo);sc+=(gs-go)*XW.mine+agTerm(XCD,s);
  if(ms>=3&&!SPX[o])sc-=XW.sp;if(mo>=3&&!SPX[s])sc+=XW.sp;
  const left=Math.max(0,XTOT-XTURN),Rs=Math.floor(left/2),Ro=Math.ceil(left/2);
  const D=(XCUM[s]-XCUM[o])+gs*Rs-go*Ro+(s===1?.5:-.5),prog=Math.min(1,XTURN/XTOT);
@@ -333,7 +348,7 @@ function xev(s){const o=1-s;let sc=0,k0=-1,k1=-1,m0=0,m1=0;
  return sc}
 function xqs(s,a,b,qd){if(XTURN>XTOT)return xfinal(s);const st=xev(s);if(st>=b)return st;if(st>a)a=st;if(qd<=0)return st;
  const ms=gen(XCD,s).filter(m=>XCD[m[1]]||(cType(XCD[m[0]])==='P'&&inZone(m[1],1-s)));ms.sort((x,y)=>mvv(XCD,y,s)-mvv(XCD,x,s));
- for(const m of ms){const tg=XCD[m[1]];if(!XDEC&&tg&&cType(tg)==='K')return BIG;
+ for(const m of ms){const tg=XCD[m[1]];if(!XDEC&&tg&&cType(tg)==='K'){if(kc(s,1)>0)return BIG;continue}
   const u=mk(XCD,m,s),g=xchild(s);const v=-xqs(1-s,-b,-a,qd-1);xunchild(s,g);um(XCD,m,u);if(v>=b)return v;if(v>a)a=v}
  return a}
 function xs(s,d,a,b,ply){if((++XN&1023)===0&&performance.now()>XDL)XSTOP=true;if(XSTOP)return 0;
@@ -349,7 +364,7 @@ function xs(s,d,a,b,ply){if((++XN&1023)===0&&performance.now()>XDL)XSTOP=true;if
  const ord_=[...Array(n).keys()].sort((x,y)=>key[y]-key[x]);
  let best=-Infinity,bm=-1,c=0;
  for(const j of ord_){const m=ms[j],tg=XCD[m[1]],k=m[0]*81+m[1];let v;
-  if(!XDEC&&tg&&cType(tg)==='K')v=BIG+d;
+  if(!XDEC&&tg&&cType(tg)==='K')v=kc(s,BIG+d);
   else{const u=mk(XCD,m,s),g=xchild(s);
    if(c===0)v=-xs(1-s,d-1,-b,-a,ply+1);
    else{const r=(d>=3&&c>=4&&!tg)?1:0;v=-xs(1-s,d-1-r,-a-.01,-a,ply+1);if(!XSTOP&&v>a&&(r||v<b))v=-xs(1-s,d-1,-b,-a,ply+1)}
@@ -365,7 +380,7 @@ function xbest(b,s,turn,total,ms_){xsetup(b,turn,total);XDL=performance.now()+ms
  for(let d=1;d<=30;d++){let cb=null,cs=-Infinity;const sc=[];
   for(const m of order){let v;
    if(m===null){const g=xchild(s);v=-xs(1-s,d-1,-Infinity,-cs,1)-.05;xunchild(s,g)}
-   else{const tg=XCD[m[1]];if(!XDEC&&tg&&cType(tg)==='K')v=BIG*2;else{const u=mk(XCD,m,s),g=xchild(s);v=-xs(1-s,d-1,-Infinity,-cs,1);xunchild(s,g);um(XCD,m,u)}}
+   else{const tg=XCD[m[1]];if(!XDEC&&tg&&cType(tg)==='K')v=kc(s,BIG*2);else{const u=mk(XCD,m,s),g=xchild(s);v=-xs(1-s,d-1,-Infinity,-cs,1);xunchild(s,g);um(XCD,m,u)}}
    if(XSTOP)break;sc.push([m,v]);if(v>cs){cs=v;cb=m}}
   if(XSTOP){if(sc.length&&cb!==best&&sc[0][0]===best&&cs>sc[0][1]){best=cb;bestV=cs}break}
   best=cb;bestV=cs;depth=d;res=sc.slice().sort((x,y)=>y[1]-x[1]);const rm=res.map(x=>x[0]);order=rm.concat(order.filter(m=>!rm.includes(m)));
@@ -455,21 +470,24 @@ const surplus=(b,s)=>-need(b,s);
 function pickSq(b,s,em){const att=new Set(gen(codes(b),1-s).map(m=>m[1]));let best=em[0],bs=-Infinity;
  for(const i of em){const r=(i/COLS)|0,c=i%COLS;const sc=(att.has(i)?-5:0)+((s?c===7:c===1)?1:0)-.15*Math.abs(r-4)+Math.random()*.4;if(sc>bs){bs=sc;best=i}}
  return best}
-function cpuActs(cid){const acts={},used=new Set();let bud=C(cid).st;
- const list=actBoards(cid).map(b=>{const s=b.pl.indexOf(cid);return{b,s,n:need(b,s)}}).sort((x,y)=>y.n-x.n);
- for(const{b,s,n}of list){
+function cpuActs(cid){const acts={},used=new Set();let bud=C(cid).st;const att=(S.cfg.att||{})[cid]||'nor';
+ const vsH=b=>!!C(b.pl[1-b.pl.indexOf(cid)]).human,act=actBoards(cid),hasH=act.some(vsH);
+ const list=act.map(b=>{const s=b.pl.indexOf(cid);let n=need(b,s);if(att==='hos'&&vsH(b))n+=10;return{b,s,n}}).sort((x,y)=>y.n-x.n);
+ for(const{b,s,n}of list){const fr=att==='fri'&&vsH(b),ho=att==='hos'&&vsH(b);
+  if(fr)continue;
+  const rsv=att==='hos'&&!vsH(b)&&!hasH?6:0,av=Math.max(0,bud-rsv);
   if(canSp(b,s)){const em=squares(b,s,'Q');if(em.length){acts[b.id]={k:'sp',sq:pickSq(b,s,em)};continue}}
   if(b.king)continue;
   if(n>1.5){let src=null;
-   for(const c of reCands(cid,b)){if(used.has(c.p.id)||MINES.includes(c.i))continue;
-    const free=c.b.king||surplus(c.b,c.b.pl.indexOf(cid))-val(c.p.t)>3;
+   for(const c of reCands(cid,b)){if(used.has(c.p.id)||MINES.includes(c.i))continue;if(att==='hos'&&vsH(c.b))continue;
+    const free=c.b.king||(att==='fri'&&vsH(c.b))||surplus(c.b,c.b.pl.indexOf(cid))-val(c.p.t)>(ho?0:3);
     if(free&&squares(b,s,c.p.t).length&&(!src||val(c.p.t)>val(src.p.t)))src=c}
    if(src){used.add(src.p.id);acts[b.id]={k:'re',pid:src.p.id,sq:pickSq(b,s,squares(b,s,src.p.t))};continue}}
-  if(bLv(b)>=4){const pl=XPL[b.id];if(pl&&pl.turn===S.turn){const a=pl.a;if(!a)continue;const t=a.k==='sp'?'Q':a.t;if(okSq(b,s,t,a.sq)&&(a.k==='sp'?canSp(b,s):cost(t)<=bud)){if(a.k==='sum')bud-=cost(t);acts[b.id]=a;continue}}}
-  if(bLv(b)>=3){const bsm=bestSummon(b,s,bud);if(bsm){bud-=cost(bsm.t);acts[b.id]=bsm}continue}
-  let t=bud>=10?'R':bud>=9?'B':bud>=6?'G':bud>=5?'S':null;
+  if(bLv(b)>=4){const pl=XPL[b.id];if(pl&&pl.turn===S.turn){const a=pl.a;if(!a)continue;const t=a.k==='sp'?'Q':a.t;if(okSq(b,s,t,a.sq)&&(a.k==='sp'?canSp(b,s):cost(t)<=av)){if(a.k==='sum')bud-=cost(t);acts[b.id]=a;continue}}}
+  if(bLv(b)>=3){setAg(b,s);const bsm=bestSummon(b,s,av);clrAg();if(bsm){bud-=cost(bsm.t);acts[b.id]=bsm}continue}
+  let t=av>=10?'R':av>=9?'B':av>=6?'G':av>=5?'S':null;
   if(t&&t!=='R'&&n<1&&Math.random()<.35)t=null;
-  if(!t&&bud>=2&&Math.random()<.3)t='P';
+  if(!t&&av>=2&&Math.random()<(ho?.6:.3))t='P';
   if(t){const em=squares(b,s,t);if(em.length){bud-=cost(t);acts[b.id]={k:'sum',t,sq:pickSq(b,s,em)}}}}
  return acts}
 function resolveActs(){
@@ -563,7 +581,7 @@ function renderLobby(){const m=ON.meta,cfg=m.cfg,host=ON.role==='host';
  const seats=idsOf(cfg).map(c=>{const who=ON.seats[c];const lab=who?(who===ON.cid?'<span class="me">あなた</span>':(who===m.hostId?'部屋主':'参加中')):'空き（開始時はCPU）';
   const btn=!host&&!ON.me&&!who?`<button data-seat="${c}" class="go">この国で参加</button>`:'';
   return `<div class="seat"><span><b>${c}国</b>　${lab}</span>${btn}</div>`}).join('');
- $('#lbIn').innerHTML=`<p>合言葉：<b>${esc(ON.word)}</b></p><p class="note">${pairs}／${cfg.rounds}ラウンド／制限時間${cfg.timer?'あり':'なし'}／CPU：${['やさしい','ふつう','つよい','超つよい','最強'][cfg.lv]}</p>${seats}
+ $('#lbIn').innerHTML=`<p>合言葉：<b>${esc(ON.word)}</b></p><p class="note">${pairs}／${cfg.rounds}ラウンド／制限時間${cfg.timer?'あり':'なし'}／CPU：${['やさしい','ふつう','つよい','超つよい','最強'][cfg.lv]}${cfg.att&&Object.keys(cfg.att).length?'／態度：'+Object.entries(cfg.att).map(([k,v])=>`${k}国${v==='hos'?'敵対的':'友好的'}`).join('・')+'（CPUの場合）':''}</p>${seats}
   <p class="note">${host?'参加者がそろったら「この顔ぶれで開始」を押してください。':ON.me?'部屋を作った人が開始するのを待っています。':'担当する国を選んでください。'}</p>`;
  $('#lbAct').innerHTML=host?'<button id="lbClose">部屋を閉じる</button><button class="go" id="lbStart">この顔ぶれで開始</button>':'<button id="lbLeave">退出</button>'}
 function hostJoins(j){if(!ON||!ON.meta||ON.meta.status!=='lobby')return;const ids=idsOf(ON.meta.cfg),taken=Object.values(ON.seats);
@@ -703,9 +721,16 @@ $('#ovLobby').addEventListener('click',e=>{const b=e.target.closest('button');if
  if(b.id==='lbLeave'){const me=ON.me,id=base(),c=ON.cid;NET.set(`${id}/joins/${c}`,null);if(me)NET.set(`${id}/seats/${me}`,null);leaveOnline()}});
 $('#bRules').onclick=()=>$('#rules').scrollIntoView({behavior:'smooth'});
 function ids(){const n=+$('#fN').value;return n===10||n===4?[...'ABCDE']:n===2&&$('#fOpp').value==='C'?['A','B','C']:['A','B']}
+function collectAtt(){const a={};document.querySelectorAll('#fAtt select').forEach(x=>{if(x.value!=='nor')a[x.dataset.att]=x.value});return a}
+function drawAtt(){const cur={};let had=false;document.querySelectorAll('#fAtt select').forEach(x=>{cur[x.dataset.att]=x.value;had=true});
+ const init=had?cur:((S&&S.cfg&&S.cfg.att)||{}),hum=SETON?{[$('#fMe2').value]:1}:Object.fromEntries([...document.querySelectorAll('#fHum input:checked')].map(c=>[c.value,1]));
+ const list=ids().filter(id=>!hum[id]);
+ $('#fAtt').innerHTML=list.length?list.map(id=>{const v=init[id]||'nor';return `<label>${id}国 <select data-att="${id}" class="${v}"><option value="nor" ${v==='nor'?'selected':''}>ふつう</option><option value="hos" ${v==='hos'?'selected':''}>敵対的</option><option value="fri" ${v==='fri'?'selected':''}>友好的</option></select></label>`}).join(''):'<span class="note">CPUの国はありません</span>'}
 function drawHum(h){$('#fHum').innerHTML=ids().map(id=>`<label><input type="checkbox" value="${id}" ${h[id]?'checked':''}> ${id}国</label>`).join('');
  const pv=$('#fMe2').value||'A';$('#fMe2').innerHTML=ids().map(id=>`<option value="${id}" ${id===pv?'selected':''}>${id}国</option>`).join('');
- const nv=$('#fN').value;document.querySelectorAll('.r2').forEach(el=>el.style.display=nv==='2'?'':'none');document.querySelectorAll('.r12').forEach(el=>el.style.display=nv==='4'||nv==='10'?'none':'');document.querySelectorAll('.r4').forEach(el=>el.style.display=nv==='4'?'':'none');document.querySelectorAll('.r10').forEach(el=>el.style.display=nv==='10'?'':'none');if(nv==='10')document.querySelectorAll('.r12').forEach(el=>el.style.display='none')}
+ const nv=$('#fN').value;document.querySelectorAll('.r2').forEach(el=>el.style.display=nv==='2'?'':'none');document.querySelectorAll('.r12').forEach(el=>el.style.display=nv==='4'||nv==='10'?'none':'');document.querySelectorAll('.r4').forEach(el=>el.style.display=nv==='4'?'':'none');document.querySelectorAll('.r10').forEach(el=>el.style.display=nv==='10'?'':'none');if(nv==='10')document.querySelectorAll('.r12').forEach(el=>el.style.display='none');drawAtt()}
+$('#fHum').addEventListener('change',()=>drawAtt());$('#fMe2').addEventListener('change',()=>drawAtt());
+$('#fAtt').addEventListener('change',e=>{if(e.target.tagName==='SELECT')e.target.className=e.target.value});
 $('#fN').onchange=$('#fOpp').onchange=()=>{const h={};document.querySelectorAll('#fHum input:checked').forEach(c=>h[c.value]=1);drawHum(h)};
 let PEND=null,SETON=false;
 function openSet(online){SETON=online===true;$('#setT').textContent=SETON?`部屋の設定（合言葉：${PEND}）`:'ゲームの設定';$('#fGo').textContent=SETON?'部屋を作る':'この設定で開始';
@@ -716,12 +741,12 @@ $('#bNew').onclick=openSet;$('#eNew').onclick=()=>{$('#ovEnd').classList.remove(
 $('#eClose').onclick=()=>$('#ovEnd').classList.remove('show');
 $('#fCancel').onclick=()=>$('#ovSet').classList.remove('show');
 $('#fGo').onclick=async()=>{
- if(SETON){const cfg={n:+$('#fN').value,bg:$('#fBg').value,opp:$('#fOpp').value,s0:+$('#fS0').value,s1:+$('#fS1').value,hum:{},lv:+document.querySelector('input[name=lv]:checked').value,rounds:Math.max(1,Math.min(200,+$('#fRounds').value||20)),timer:$('#fTimer').value==='1'};
+ if(SETON){const cfg={n:+$('#fN').value,bg:$('#fBg').value,att:collectAtt(),opp:$('#fOpp').value,s0:+$('#fS0').value,s1:+$('#fS1').value,hum:{},lv:+document.querySelector('input[name=lv]:checked').value,rounds:Math.max(1,Math.min(200,+$('#fRounds').value||20)),timer:$('#fTimer').value==='1'};
   $('#ovSet').classList.remove('show');$('#ovOn').classList.add('show');$('#oWord').value=PEND;const ok=await enterRoom(PEND,true,cfg,$('#fMe2').value);if(ok)$('#ovOn').classList.remove('show');return}
  if(ON)leaveOnline(true);
  const hum={};document.querySelectorAll('#fHum input:checked').forEach(c=>hum[c.value]=1);if(!Object.keys(hum).length)hum.A=1;
  $('#ovSet').classList.remove('show');$('#ovHand').classList.remove('show');busy=false;
- newGame({n:+$('#fN').value,bg:$('#fBg').value,opp:$('#fOpp').value,s0:+$('#fS0').value,s1:+$('#fS1').value,hum,lv:+document.querySelector('input[name=lv]:checked').value,rounds:Math.max(1,Math.min(200,+$('#fRounds').value||20)),timer:$('#fTimer').value==='1'})};
+ newGame({n:+$('#fN').value,bg:$('#fBg').value,att:collectAtt(),opp:$('#fOpp').value,s0:+$('#fS0').value,s1:+$('#fS1').value,hum,lv:+document.querySelector('input[name=lv]:checked').value,rounds:Math.max(1,Math.min(200,+$('#fRounds').value||20)),timer:$('#fTimer').value==='1'})};
 
 $('#mvs').innerHTML='PNRBSGQK'.split('').map(t=>{const[sl,vs]=MV[t],m={};
  for(const[f,l]of vs){m[(2+l)*5+2+f]=1;if(sl&&Math.abs(f)<2&&Math.abs(l)<2)m[(2+2*l)*5+2+2*f]=1}

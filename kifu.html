@@ -138,7 +138,8 @@ const aSide=()=>S.turn%2?0:1;
 const actBoards=cid=>S.bs.filter(b=>b.pl[aSide()]===cid);
 const myBoards=cid=>S.bs.filter(b=>b.pl.includes(cid));
 const humans=()=>S.cs.filter(c=>c.human).map(c=>c.id);
-const cl=id=>`${id}国${C(id).human?'':'（CPU）'}`;
+const AGN={hos:'・敵対',fri:'・友好'};
+const cl=id=>`${id}国${C(id).human?'':`（CPU${(S.cfg.att&&AGN[S.cfg.att[id]])||''}）`}`;
 
 /* ---------- engine ---------- */
 function initCells(){const a=Array(N).fill(null);const put=(r,c,t,s)=>{a[r*COLS+c]={t,s,id:S.nid++}};
@@ -155,12 +156,21 @@ function gen(cd,s){const out=[],dir=s?-1:1;
 function mk(cd,m,s){const p=cd[m[0]],cap=cd[m[1]];cd[m[1]]=cType(p)==='P'&&inZone(m[1],1-s)?s*8+7:p;cd[m[0]]=0;return[cap,p]}
 function um(cd,m,u){cd[m[0]]=u[1];cd[m[1]]=u[0]}
 let SPX=[true,true],DL=0,NODES=0,STOP=false;
+let AG={me:-1,mode:'nor'};
+const kc=(s,v)=>AG.mode==='fri'&&s===AG.me?-30:v;
+function setAg(b,s){AG={me:-1,mode:'nor'};if(!S||!S.cs||!S.cfg||!S.cfg.att)return;const cid=b.pl[s],op=C(b.pl[1-s]),m=S.cfg.att[cid];if(m&&m!=='nor'&&op&&op.human&&!C(cid).human)AG={me:s,mode:m}}
+function clrAg(){AG={me:-1,mode:'nor'}}
+function agTerm(cd,s){if(AG.mode==='nor')return 0;const me=AG.me,op=1-me;let t=0;
+ if(AG.mode==='hos'){let kk=-1;for(let i=0;i<N;i++){const p=cd[i];if(p&&cSide(p)===op&&cType(p)==='K'){kk=i;break}}
+  if(kk>=0){const kr=(kk/COLS)|0,kq=kk%COLS;for(let i=0;i<N;i++){const p=cd[i];if(!p||cSide(p)!==me||cType(p)==='K')continue;const d=Math.max(Math.abs(((i/COLS)|0)-kr),Math.abs(i%COLS-kq));if(d<=3)t+=(4-d)*.12}}}
+ else{let mm=0;for(let i=0;i<N;i++){const p=cd[i];if(!p||cSide(p)!==me)continue;const c=i%COLS,adv=me?8-c:c;if(adv>4)t-=.15*(adv-4);if(MINES.includes(i))mm++}t-=Math.min(3,mm)*1.6}
+ return s===me?t:-t}
 function ev(cd,s,dec){let sc=0,k0=0,k1=0,m0=0,m1=0;
  for(let i=0;i<N;i++){const p=cd[i];if(!p)continue;const ps=cSide(p),t=cType(p),c=i%COLS,adv=ps?8-c:c;let v=val(t)+adv*.03;
   if(t==='P')v+=adv*.05;if(t==='K'){ps?k1=1:k0=1;v=0}sc+=ps===s?v:-v}
  for(const m of MINES){const p=cd[m];if(p)cSide(p)?m1++:m0++}
  const mo=s?m1:m0,mp=s?m0:m1;sc+=(Math.min(3,mo)-Math.min(3,mp))*MW;
- if(mo>=3&&!SPX[1-s])sc-=5;if(mp>=3&&!SPX[s])sc+=5;
+ if(mo>=3&&!SPX[1-s])sc-=5;if(mp>=3&&!SPX[s])sc+=5;sc+=agTerm(cd,s);
  if(!dec){if(!(s?k1:k0))sc-=BIG;if(!(s?k0:k1))sc+=BIG}
  return sc}
 const ord=p=>p?(cType(p)==='K'?100:val(cType(p))):0;
@@ -168,14 +178,14 @@ function nmx(cd,s,d,a,b,dec){if(d<=0)return ev(cd,s,dec);
  const ms=gen(cd,s);if(!ms.length)return ev(cd,s,dec);
  ms.sort((x,y)=>ord(cd[y[1]])-ord(cd[x[1]]));let best=-Infinity;
  for(const m of ms){const tg=cd[m[1]];let sc;
-  if(!dec&&tg&&cType(tg)==='K')sc=BIG+d;else{const u=mk(cd,m,s);sc=-nmx(cd,1-s,d-1,-b,-a,dec);um(cd,m,u)}
+  if(!dec&&tg&&cType(tg)==='K')sc=kc(s,BIG+d);else{const u=mk(cd,m,s);sc=-nmx(cd,1-s,d-1,-b,-a,dec);um(cd,m,u)}
   if(sc>best)best=sc;if(best>a)a=best;if(a>=b)break}
  return best}
 /* 超つよい: 反復深化＋静止探索（駒の取り合いを最後まで読む）＋時間制限 */
 const mvv=(cd,m,s)=>(cd[m[1]]?ord(cd[m[1]])*10-ord(cd[m[0]]):0)+(cType(cd[m[0]])==='P'&&inZone(m[1],1-s)?80:0);
 function qs(cd,s,a,b,dec,qd){const st=ev(cd,s,dec);if(st>=b)return st;if(st>a)a=st;if(qd<=0)return st;
  const ms=gen(cd,s).filter(m=>cd[m[1]]||(cType(cd[m[0]])==='P'&&inZone(m[1],1-s)));ms.sort((x,y)=>mvv(cd,y,s)-mvv(cd,x,s));
- for(const m of ms){const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')return BIG;
+ for(const m of ms){const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K'){if(kc(s,1)>0)return BIG;continue}
   const u=mk(cd,m,s);const sc=-qs(cd,1-s,-b,-a,dec,qd-1);um(cd,m,u);if(sc>=b)return sc;if(sc>a)a=sc}
  return a}
 function deep(cd,s,d,a,b,dec){if((++NODES&1023)===0&&performance.now()>DL)STOP=true;if(STOP)return 0;
@@ -183,7 +193,7 @@ function deep(cd,s,d,a,b,dec){if((++NODES&1023)===0&&performance.now()>DL)STOP=t
  const ms=gen(cd,s);if(!ms.length)return ev(cd,s,dec);
  ms.sort((x,y)=>mvv(cd,y,s)-mvv(cd,x,s));let best=-Infinity;
  for(const m of ms){const tg=cd[m[1]];let sc;
-  if(!dec&&tg&&cType(tg)==='K')sc=BIG+d;else{const u=mk(cd,m,s);sc=-deep(cd,1-s,d-1,-b,-a,dec);um(cd,m,u)}
+  if(!dec&&tg&&cType(tg)==='K')sc=kc(s,BIG+d);else{const u=mk(cd,m,s);sc=-deep(cd,1-s,d-1,-b,-a,dec);um(cd,m,u)}
   if(STOP)return 0;if(sc>best)best=sc;if(best>a)a=best;if(a>=b)break}
  return best}
 function cpuDeep(b,s,ms_=1300){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=performance.now()+ms_;STOP=false;NODES=0;
@@ -191,7 +201,7 @@ function cpuDeep(b,s,ms_=1300){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=perfor
  for(let d=1;d<=8;d++){let cb=null,cs=-Infinity;const sc=[];
   for(const m of order){let v;
    if(m===null)v=-deep(cd,1-s,d-1,-Infinity,-cs,dec)-.05;
-   else{const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')v=BIG*2;else{const u=mk(cd,m,s);v=-deep(cd,1-s,d-1,-Infinity,-cs,dec);um(cd,m,u)}}
+   else{const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')v=kc(s,BIG*2);else{const u=mk(cd,m,s);v=-deep(cd,1-s,d-1,-Infinity,-cs,dec);um(cd,m,u)}}
    if(STOP)break;sc.push([m,v]);if(v>cs){cs=v;cb=m}}
   if(STOP){if(cb!==null&&sc.length&&sc[0][0]===best&&cb!==best&&cs>sc[0][1])best=cb;break}
   best=cb;LASTEV={v:cs,d};LASTSC=sc.slice();const rest=sc.sort((x,y)=>y[1]-x[1]).map(x=>x[0]);order=rest.concat(order.filter(m=>!rest.includes(m)));
@@ -199,12 +209,13 @@ function cpuDeep(b,s,ms_=1300){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=perfor
  return best}
 function isBg(b){return S&&S.cfg&&S.cfg.n===10&&!!S.cs&&!b.pl.some(c=>C(c).human)}
 function bLv(b){if(!S.cfg||S.cfg.n!==10||S.cfg.bg==='same')return S.cfg.lv;return isBg(b)?Math.min(1,S.cfg.lv):S.cfg.lv}
-function cpuMove(b,s){const lv=bLv(b);if(lv>=4){const Pn=xplan(b,s,S.turn,S.cfg.rounds*2,C(b.pl[s]).st,2000,S.turn<=6);XPL[b.id]={turn:S.turn,a:Pn.a};return Pn.m}if(lv>=3)return cpuDeep(b,s);
+function cpuMove(b,s){setAg(b,s);try{return cpuMove0(b,s)}finally{clrAg()}}
+function cpuMove0(b,s){const lv=bLv(b);if(lv>=4){const Pn=xplan(b,s,S.turn,S.cfg.rounds*2,C(b.pl[s]).st,2000,S.turn<=6);XPL[b.id]={turn:S.turn,a:Pn.a};return Pn.m}if(lv>=3)return cpuDeep(b,s);
  const depth=[1,2,3][lv],noise=[1.4,.3,.06][lv],cd=codes(b),dec=!!b.king;SPX=b.sp;
  const ms=gen(cd,s);ms.sort((x,y)=>ord(cd[y[1]])-ord(cd[x[1]]));let best=null,bs=-Infinity;
  for(const m of[...ms,null]){let sc;
   if(m===null)sc=-nmx(cd,1-s,depth-1,-Infinity,-(bs-noise),dec)-.05;
-  else{const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')sc=BIG*2;else{const u=mk(cd,m,s);sc=-nmx(cd,1-s,depth-1,-Infinity,-(bs-noise),dec);um(cd,m,u)}}
+  else{const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')sc=kc(s,BIG*2);else{const u=mk(cd,m,s);sc=-nmx(cd,1-s,depth-1,-Infinity,-(bs-noise),dec);um(cd,m,u)}}
   sc+=Math.random()*noise;if(sc>bs){bs=sc;best=m}}
  LASTEV={v:bs,d:depth};return best}
 /* 超つよい: 召喚する駒と場所を、置いた後の局面を読んで選ぶ */
@@ -234,7 +245,7 @@ function xev(s){const o=1-s;let sc=0,k0=-1,k1=-1,m0=0,m1=0;
   for(let i=0;i<81;i++){const p=XCD[i];if(!p)continue;const ps=cSide(p),kk=ps?k0:k1,t=cType(p);if(t==='K')continue;
    const dist=Math.max(Math.abs(((i/9)|0)-((kk/9)|0)),Math.abs(i%9-kk%9));
    if(dist<=2){const d=t==='P'?XW.ksp:t==='Q'?XW.ksq:XW.ks;sc+=ps===s?d:-d}}}
- const ms=s?m1:m0,mo=s?m0:m1,gs=Math.min(3,ms),go=Math.min(3,mo);sc+=(gs-go)*XW.mine;
+ const ms=s?m1:m0,mo=s?m0:m1,gs=Math.min(3,ms),go=Math.min(3,mo);sc+=(gs-go)*XW.mine+agTerm(XCD,s);
  if(ms>=3&&!SPX[o])sc-=XW.sp;if(mo>=3&&!SPX[s])sc+=XW.sp;
  const left=Math.max(0,XTOT-XTURN),Rs=Math.floor(left/2),Ro=Math.ceil(left/2);
  const D=(XCUM[s]-XCUM[o])+gs*Rs-go*Ro+(s===1?.5:-.5),prog=Math.min(1,XTURN/XTOT);
@@ -242,7 +253,7 @@ function xev(s){const o=1-s;let sc=0,k0=-1,k1=-1,m0=0,m1=0;
  return sc}
 function xqs(s,a,b,qd){if(XTURN>XTOT)return xfinal(s);const st=xev(s);if(st>=b)return st;if(st>a)a=st;if(qd<=0)return st;
  const ms=gen(XCD,s).filter(m=>XCD[m[1]]||(cType(XCD[m[0]])==='P'&&inZone(m[1],1-s)));ms.sort((x,y)=>mvv(XCD,y,s)-mvv(XCD,x,s));
- for(const m of ms){const tg=XCD[m[1]];if(!XDEC&&tg&&cType(tg)==='K')return BIG;
+ for(const m of ms){const tg=XCD[m[1]];if(!XDEC&&tg&&cType(tg)==='K'){if(kc(s,1)>0)return BIG;continue}
   const u=mk(XCD,m,s),g=xchild(s);const v=-xqs(1-s,-b,-a,qd-1);xunchild(s,g);um(XCD,m,u);if(v>=b)return v;if(v>a)a=v}
  return a}
 function xs(s,d,a,b,ply){if((++XN&1023)===0&&performance.now()>XDL)XSTOP=true;if(XSTOP)return 0;
@@ -258,7 +269,7 @@ function xs(s,d,a,b,ply){if((++XN&1023)===0&&performance.now()>XDL)XSTOP=true;if
  const ord_=[...Array(n).keys()].sort((x,y)=>key[y]-key[x]);
  let best=-Infinity,bm=-1,c=0;
  for(const j of ord_){const m=ms[j],tg=XCD[m[1]],k=m[0]*81+m[1];let v;
-  if(!XDEC&&tg&&cType(tg)==='K')v=BIG+d;
+  if(!XDEC&&tg&&cType(tg)==='K')v=kc(s,BIG+d);
   else{const u=mk(XCD,m,s),g=xchild(s);
    if(c===0)v=-xs(1-s,d-1,-b,-a,ply+1);
    else{const r=(d>=3&&c>=4&&!tg)?1:0;v=-xs(1-s,d-1-r,-a-.01,-a,ply+1);if(!XSTOP&&v>a&&(r||v<b))v=-xs(1-s,d-1,-b,-a,ply+1)}
@@ -274,7 +285,7 @@ function xbest(b,s,turn,total,ms_){xsetup(b,turn,total);XDL=performance.now()+ms
  for(let d=1;d<=30;d++){let cb=null,cs=-Infinity;const sc=[];
   for(const m of order){let v;
    if(m===null){const g=xchild(s);v=-xs(1-s,d-1,-Infinity,-cs,1)-.05;xunchild(s,g)}
-   else{const tg=XCD[m[1]];if(!XDEC&&tg&&cType(tg)==='K')v=BIG*2;else{const u=mk(XCD,m,s),g=xchild(s);v=-xs(1-s,d-1,-Infinity,-cs,1);xunchild(s,g);um(XCD,m,u)}}
+   else{const tg=XCD[m[1]];if(!XDEC&&tg&&cType(tg)==='K')v=kc(s,BIG*2);else{const u=mk(XCD,m,s),g=xchild(s);v=-xs(1-s,d-1,-Infinity,-cs,1);xunchild(s,g);um(XCD,m,u)}}
    if(XSTOP)break;sc.push([m,v]);if(v>cs){cs=v;cb=m}}
   if(XSTOP){if(sc.length&&cb!==best&&sc[0][0]===best&&cs>sc[0][1]){best=cb;bestV=cs}break}
   best=cb;bestV=cs;depth=d;res=sc.slice().sort((x,y)=>y[1]-x[1]);const rm=res.map(x=>x[0]);order=rm.concat(order.filter(m=>!rm.includes(m)));
