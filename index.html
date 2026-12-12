@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>クロスフェアー 練習盤</title>
-<meta name="claude:search" content="召喚士のチェスを1盤または2盤同時に指す練習用の対戦ボード。9×9の盤に漢字の駒が並び、鉱脈で集めた霊石を2つの盤で共有して召喚し、転生で盤から盤へ駒を移しながら相手の霊王を狙う。CPU対戦と、同じ画面で交代して指す対戦ができる。将棋・チェス風のボードゲーム。">
+<meta name="claude:search" content="召喚士のチェスを1盤または2盤同時に指す練習用の対戦ボード。合言葉で部屋を作り、別の端末とオンライン対戦もできる。9×9の盤に漢字の駒が並び、鉱脈で集めた霊石を2つの盤で共有して召喚し、転生で盤から盤へ駒を移しながら相手の霊王を狙う。CPU対戦と、同じ画面で交代して指す対戦ができる。将棋・チェス風のボードゲーム。">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&family=Zen+Old+Mincho:wght@700;900&display=swap" rel="stylesheet">
 <style>
@@ -33,7 +33,7 @@ header nav button{background:#3d2d6b;border-color:#5a4891;color:#fff}
 </style>
 <header><div class="wrap">
  <div><h1>クロスフェアー 練習盤</h1><p>第3次決闘マスターイベント「召喚士のチェス」— 1盤・2盤同時（転生あり）の練習用（12/12 訂正版ルール）</p></div>
- <nav><button id="bNew">新しいゲーム</button><button id="bUndo">1ターン戻す</button><button id="bRules">ルール早見表</button></nav>
+ <nav><button id="bOn">オンライン対戦</button><button id="bNew">新しいゲーム</button><button id="bUndo">1ターン戻す</button><button id="bRules">ルール早見表</button></nav>
 </div></header>
 
 <style>
@@ -145,6 +145,9 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
 .hs label{border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:flex;gap:6px;align-items:center}
 .act{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 .go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:900}
+.seat{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0;background:var(--card)}
+.seat b{font-size:18px}.seat .me{color:var(--acc);font-weight:900}
+.onl{border:2px solid var(--acc);border-radius:99px;padding:2px 10px;font-size:14px}
 .lvp{margin:4px 0 14px}
 .lvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:6px}
 .lvs label{cursor:pointer}.lvs input{position:absolute;opacity:0}
@@ -155,7 +158,7 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
 .lvc{min-height:36px;padding:2px 12px;font-size:14px}
 </style>
 <div class="ov" id="ovSet"><div class="dlg">
- <h3>ゲームの設定</h3>
+ <h3 id="setT">ゲームの設定</h3>
  <div class="lvp"><b>CPUの強さ</b><div class="lvs" id="fLv">
   <label><input type="radio" name="lv" value="0"><span><b>やさしい</b><small>1手だけ読む。ミスも多い</small></span></label>
   <label><input type="radio" name="lv" value="1" checked><span><b>ふつう</b><small>相手の返し手まで読む</small></span></label>
@@ -166,14 +169,26 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
  <div class="fr"><span>盤①のA国</span><select id="fS0"><option value="0">先手（左・青）</option><option value="1">後手（右・赤）</option></select></div>
  <div class="fr r2"><span>盤②のA国</span><select id="fS1"><option value="0">先手（左・青）</option><option value="1" selected>後手（右・赤）</option></select></div>
  <p class="note r2">手番の盤ごとに1駒ずつ動かせます。両方先手（または両方後手）なら、手番のたびに2盤を同時に指します。先手と後手を混ぜると、毎ターン片方の盤だけが手番になります。本番は4盤のうち2盤が先手、2盤が後手で、毎ターン2盤を同時に指します。</p>
- <div class="fr"><span>人間が担当</span><div class="hs" id="fHum"></div></div>
- <p class="note">チェックしない国はCPUです。2国以上にチェックすると、同じ画面で交代して入力します。</p>
+ <div class="fr" id="rowHum"><span>人間が担当</span><div class="hs" id="fHum"></div></div>
+ <p class="note" id="noteHum">チェックしない国はCPUです。2国以上にチェックすると、同じ画面で交代して入力します。</p>
+ <div class="fr" id="rowMe2" style="display:none"><span>あなたの国</span><select id="fMe2"></select></div>
+ <p class="note" id="noteMe2" style="display:none">他の国は、同じ合言葉で入ってきた人が担当します。開始時に空いている国はCPUになります。</p>
  <div class="fr"><span>ラウンド数</span><input id="fRounds" type="number" min="1" max="200" value="20"></div>
  <p class="note">1ラウンド＝先手ターン＋後手ターン。本番は約6時間。</p>
  <div class="fr"><span>制限時間</span><select id="fTimer"><option value="0">なし</option><option value="1">本番どおり（移動5分・アクション3分）</option></select></div>
  <div class="act"><button id="fCancel">キャンセル</button><button class="go" id="fGo">この設定で開始</button></div>
 </div></div>
 <div class="ov" id="ovHand"><div class="dlg"><h3 id="hT"></h3><p>他の国の担当者は画面を見ないでください。</p><div class="act"><button class="go" id="hGo">入力を始める</button></div></div></div>
+<div class="ov" id="ovOn"><div class="dlg">
+ <h3>オンライン対戦（合言葉）</h3>
+ <p class="note">同じ合言葉を入れた人どうしが、別々のスマホやPCから同じ対戦に参加できます。1人が「部屋を作る」、ほかの人は「部屋に入る」を押してください。</p>
+ <div class="fr"><span>合言葉</span><input id="oWord" autocomplete="off" maxlength="40" placeholder="例：しろくまの朝ごはん"></div>
+ <p class="note">他の人と重ならないよう、6文字以上の言葉にしてください。</p>
+ <div id="oNow"></div>
+ <div id="oMsg" class="warn" role="status"></div>
+ <div class="act"><button id="oClose">閉じる</button><button id="oJoin">部屋に入る</button><button class="go" id="oMake">部屋を作る</button></div>
+</div></div>
+<div class="ov" id="ovLobby"><div class="dlg"><h3>待合室</h3><div id="lbIn"></div><div id="lbMsg" class="warn" role="status"></div><div class="act" id="lbAct"></div></div></div>
 <div class="ov" id="ovEnd"><div class="dlg"><h3>ゲーム終了</h3><div id="endIn"></div><div class="act"><button id="eClose">盤面を見る</button><button class="go" id="eNew">新しいゲーム</button></div></div></div>
 
 <script>
@@ -289,7 +304,7 @@ function standings(){const rows=S.cs.map(c=>({id:c.id,pt:0,cum:0,beat:{}}));cons
 /* ---------- flow ---------- */
 function addLog(t,c=''){S.log.unshift({t,c});if(S.log.length>600)S.log.length=600}
 const snap=()=>JSON.stringify({...S,log:[]});
-function save(){try{localStorage.setItem('xfair-v5',JSON.stringify({S,H:HIST.slice(-100)}))}catch(e){}}
+function save(){if(ON)return;try{localStorage.setItem('xfair-v5',JSON.stringify({S,H:HIST.slice(-100)}))}catch(e){}}
 function newGame(cfg){stopTimer();
  const p1=cfg.s0?['B','A']:['A','B'],o=cfg.n===2?cfg.opp:null,p2=o&&(cfg.s1?[o,'A']:['A',o]);
  const pairs=cfg.n===2?[p1,p2]:[p1],ids=[...new Set(pairs.flat())].sort();
@@ -306,17 +321,19 @@ function beginTurn(){const s=aSide(),tot={};
  addLog(`獲得：${Object.entries(tot).map(([c,n])=>`${c}国+${n}`).join('、')}`,'g');
  S.phase='move';HIST.push(snap());startPhase()}
 function startPhase(){S.plans={};S.queue=humans().filter(id=>actBoards(id).length);
+ if(ON&&ON.role==='host'){S.pkey=`${S.turn}${S.phase[0]}`;S.deadline=S.cfg.timer?Date.now()+(S.phase==='move'?300:180)*1000:0;hostArm();return}
  if(!S.queue.length){S.ctrl=null;render();resolve(450)}else nextInput()}
 function nextInput(){S.ctrl=S.queue[0];P={mv:{},ac:{},sel:null};save();stopTimer();
  if(humans().length>1){$('#hT').textContent=`${S.ctrl}国の入力（${S.phase==='move'?'移動':'アクション'}フェイズ）`;$('#ovHand').classList.add('show');render()}
  else{startTimer();render()}}
-function startTimer(){stopTimer();if(!S.cfg.timer)return;S.deadline=Date.now()+(S.phase==='move'?300:180)*1000;
- tick=setInterval(()=>{if(Date.now()>=S.deadline){addLog(`${S.ctrl}国：時間切れ（未提出の盤は行動なし）`,'k');P={mv:{},ac:{},sel:null};submit()}else drawTimer()},250)}
+function startTimer(){stopTimer();if(!S.cfg.timer)return;if(!ON)S.deadline=Date.now()+(S.phase==='move'?300:180)*1000;if(!S.deadline)return;
+ tick=setInterval(()=>{if(Date.now()>=S.deadline){if(!ON)addLog(`${S.ctrl}国：時間切れ（未提出の盤は行動なし）`,'k');P={mv:{},ac:{},sel:null};submit()}else drawTimer()},250)}
 function stopTimer(){if(tick)clearInterval(tick);tick=null}
 function submit(){if(busy||!S.ctrl)return;stopTimer();
+ if(ON){sendPlan(S.phase==='move'?{...P.mv}:{...P.ac});return}
  S.plans[S.ctrl]=S.phase==='move'?{...P.mv}:{...P.ac};S.queue.shift();
  if(S.queue.length)nextInput();else{S.ctrl=null;resolve(30)}}
-function resolve(delay){busy=true;render();setTimeout(()=>{busy=false;S.phase==='move'?resolveMoves():resolveActs()},delay)}
+function resolve(delay){busy=true;render();const s0=S;setTimeout(()=>{if(S!==s0)return;busy=false;S.phase==='move'?resolveMoves():resolveActs()},delay)}
 function resolveMoves(){const s=aSide();
  for(const b of S.bs){const cid=b.pl[s];const m=C(cid).human?(S.plans[cid]||{})[b.id]:cpuMove(b,s);
   if(!m){addLog(`${b.name} ${cid}国：移動なし`,'g');continue}const[a,t]=m;
@@ -373,25 +390,118 @@ function resolveActs(){
    else{const L=findPiece(a.pid);L.b.cells[L.i]=null;L.p.s=s;b.cells[a.sq]=L.p;S.last[L.b.id]={...(S.last[L.b.id]||{}),r:L.i,turn:S.turn};
     addLog(`${b.name} ${cid}国：${L.b.name}の${nm(L.p.t)}（${sqName(L.i)}）を${sqName(a.sq)}へ転生`)}
    S.last[b.id]={...(S.last[b.id]||{}),s:a.sq,turn:S.turn}}}
- if(S.turn>=S.cfg.rounds*2){S.over=true;S.ctrl=null;S.queue=[];stopTimer();addLog('ゲーム終了','h');save();render();showEnd();return}
+ if(S.turn>=S.cfg.rounds*2){S.over=true;S.ctrl=null;S.queue=[];stopTimer();addLog('ゲーム終了','h');save();render();showEnd();if(ON&&ON.role==='host'){pub();NET.update(base()+'/meta',{status:'over'})}return}
  S.turn++;beginTurn()}
-function undo(){if(busy||!HIST.length)return;
+function undo(){if(ON){alertBar('オンライン対戦中は戻せません。');return}if(busy||!HIST.length)return;
  const fresh=S.phase==='move'&&!S.over&&!Object.keys(S.plans).length&&JSON.parse(HIST[HIST.length-1]).turn===S.turn&&!(P&&Object.keys(P.mv).length);
  if(fresh&&HIST.length>1)HIST.pop();
  const log=S.log;S=JSON.parse(HIST[HIST.length-1]);S.log=log;addLog(`ターン${S.turn}の開始時点に戻しました`,'g');
  $('#ovEnd').classList.remove('show');$('#ovHand').classList.remove('show');startPhase()}
 
+/* ---------- online (Firebase Realtime Database) ---------- */
+const FB={apiKey:"AIzaSyB-XzQj6lnw7FU4OJFh5b1fpBxd_lLZN7g",authDomain:"crossfair-d58c7.firebaseapp.com",databaseURL:"https://crossfair-d58c7-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"crossfair-d58c7",storageBucket:"crossfair-d58c7.firebasestorage.app",messagingSenderId:"374381067088",appId:"1:374381067088:web:e54f24e59c2e032e0b4a55"};
+const FBV='10.14.1';
+let NET=null,ON=null;
+async function net(){if(NET)return NET;
+ const app=await import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-app.js`);
+ const d=await import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-database.js`);
+ const db=d.getDatabase(app.initializeApp(FB)),R=p=>d.ref(db,p);
+ NET={get:async p=>(await d.get(R(p))).val(),set:(p,v)=>d.set(R(p),v),update:(p,v)=>d.update(R(p),v),on:(p,cb)=>d.onValue(R(p),x=>cb(x.val()),e=>console.error(e))};
+ return NET}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function myCid(){let c=null;try{c=localStorage.getItem('xf-cid')}catch(e){}
+ if(!c){c=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36)).replace(/-/g,'');try{localStorage.setItem('xf-cid',c)}catch(e){}}return c}
+async function roomId(w){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('crossfair|'+w.trim().normalize('NFKC')));
+ return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,32)}
+function pairsOf(cfg){const p1=cfg.s0?['B','A']:['A','B'],o=cfg.n===2?cfg.opp:null,p2=o&&(cfg.s1?[o,'A']:['A',o]);return cfg.n===2?[p1,p2]:[p1]}
+const idsOf=cfg=>[...new Set(pairsOf(cfg).flat())].sort();
+const base=()=>`rooms/${ON.id}`;
+async function enterRoom(word,make,cfg,me){const msg=t=>{$('#oMsg').textContent=t};
+ word=(word||'').trim();if(word.length<6){msg('合言葉は6文字以上にしてください。');return false}
+ msg('接続中…');
+ try{await net()}catch(e){msg('オンライン機能を読み込めませんでした。この画面では使えないため、https://shiyu-kosugi.github.io/crossfair/ で開いてください。');return false}
+ try{const id=await roomId(word),b=`rooms/${id}`,cid=myCid();
+  const meta=await NET.get(b+'/meta');
+  if(make){
+   if(meta&&meta.hostId!==cid&&meta.status!=='over'&&Date.now()-meta.t<864e5){msg('この合言葉の部屋はすでにあります。「部屋に入る」を使うか、別の合言葉にしてください。');return false}
+   await NET.set(b,{meta:{hostId:cid,t:Date.now(),status:'lobby',cfg},seats:{[me]:cid}});
+   msg('');startOnline({role:'host',id,word,me});return true}
+  if(!meta){msg('その合言葉の部屋は見つかりません。部屋を作った人と同じ合言葉か確かめてください。');return false}
+  const seats=await NET.get(b+'/seats')||{},mine=Object.keys(seats).find(k=>seats[k]===cid)||null;
+  if(meta.hostId===cid){msg('');startOnline({role:'host',id,word,me:mine,resume:true});return true}
+  if(mine){msg('');startOnline({role:'guest',id,word,me:mine});return true}
+  if(meta.status!=='lobby'){msg('この部屋の対戦はもう始まっているため、途中からは参加できません。');return false}
+  msg('');startOnline({role:'guest',id,word,me:null});return true}
+ catch(e){console.error(e);msg('接続できませんでした。通信状況を確かめて、もう一度試してください。');return false}}
+function startOnline(o){leaveOnline(true);
+ ON={...o,cid:myCid(),unsubs:[],sent:false,pkey:null,done:null,meta:null,seats:{},subm:[],pl:null,iv:null};
+ try{localStorage.setItem('xf-online',JSON.stringify({word:o.word}))}catch(e){}
+ stopTimer();$('#ovOn').classList.remove('show');$('#ovSet').classList.remove('show');$('#ovHand').classList.remove('show');$('#ovEnd').classList.remove('show');
+ ON.unsubs.push(NET.on(base()+'/meta',m=>{if(!ON)return;ON.meta=m;if(!m){leaveOnline();addLog('部屋が閉じられました','k');render();return}onMeta()}));
+ ON.unsubs.push(NET.on(base()+'/seats',x=>{if(!ON)return;ON.seats=x||{};const k=Object.keys(ON.seats).find(k=>ON.seats[k]===ON.cid)||null;ON.me=k;onMeta()}));
+ if(ON.role==='host'){ON.unsubs.push(NET.on(base()+'/joins',j=>hostJoins(j||{})));
+  ON.iv=setInterval(()=>{if(ON&&S&&ON.meta&&ON.meta.status==='play'&&S.deadline&&!S.over&&!busy&&ON.done!==S.pkey&&Date.now()>S.deadline+3000)hostResolve()},1000);
+  if(o.resume)hostResume()}
+ else ON.unsubs.push(NET.on(base()+'/state',v=>guestState(v)));
+ render()}
+function leaveOnline(silent){if(!ON)return;ON.unsubs.forEach(u=>{try{u()}catch(e){}});if(ON.pl)ON.pl();if(ON.iv)clearInterval(ON.iv);
+ ON=null;busy=false;try{localStorage.removeItem('xf-online')}catch(e){}$('#ovLobby').classList.remove('show');stopTimer();
+ if(!silent)loadLocal()}
+function onMeta(){if(!ON||!ON.meta)return;const st=ON.meta.status;
+ if(st==='lobby'){renderLobby();$('#ovLobby').classList.add('show')}
+ else{$('#ovLobby').classList.remove('show');if(ON.role==='guest'&&!ON.me){leaveOnline();$('#oMsg').textContent='この部屋の対戦は始まっていて、あなたの席がありません。';$('#ovOn').classList.add('show')}}}
+function renderLobby(){const m=ON.meta,cfg=m.cfg,host=ON.role==='host';
+ const pairs=pairsOf(cfg).map((p,k)=>`盤${BN[k]} ${p[0]}国（先手）vs ${p[1]}国（後手）`).join('／');
+ const seats=idsOf(cfg).map(c=>{const who=ON.seats[c];const lab=who?(who===ON.cid?'<span class="me">あなた</span>':(who===m.hostId?'部屋主':'参加中')):'空き（開始時はCPU）';
+  const btn=!host&&!ON.me&&!who?`<button data-seat="${c}" class="go">この国で参加</button>`:'';
+  return `<div class="seat"><span><b>${c}国</b>　${lab}</span>${btn}</div>`}).join('');
+ $('#lbIn').innerHTML=`<p>合言葉：<b>${esc(ON.word)}</b></p><p class="note">${pairs}／${cfg.rounds}ラウンド／制限時間${cfg.timer?'あり':'なし'}／CPU：${['やさしい','ふつう','つよい','超つよい'][cfg.lv]}</p>${seats}
+  <p class="note">${host?'参加者がそろったら「この顔ぶれで開始」を押してください。':ON.me?'部屋を作った人が開始するのを待っています。':'担当する国を選んでください。'}</p>`;
+ $('#lbAct').innerHTML=host?'<button id="lbClose">部屋を閉じる</button><button class="go" id="lbStart">この顔ぶれで開始</button>':'<button id="lbLeave">退出</button>'}
+function hostJoins(j){if(!ON||!ON.meta||ON.meta.status!=='lobby')return;const ids=idsOf(ON.meta.cfg),taken=Object.values(ON.seats);
+ for(const[jc,r]of Object.entries(j)){if(!r||taken.includes(jc))continue;if(ids.includes(r.want)&&!ON.seats[r.want]){ON.seats[r.want]=jc;taken.push(jc);NET.set(`${base()}/seats/${r.want}`,jc)}}}
+async function hostStart(){const cfg={...ON.meta.cfg,hum:{}};for(const k of Object.keys(ON.seats))cfg.hum[k]=1;
+ await NET.update(base()+'/meta',{status:'play'});HIST=[];newGame(cfg)}
+async function hostResume(){const st=await NET.get(base()+'/state');if(!ON)return;
+ if(st&&st.j){S=JSON.parse(st.j);S.plans={};busy=false;if(S.over){render();showEnd();return}hostArm(true)}else render()}
+function pub(){if(!ON||ON.role!=='host')return;NET.set(base()+'/state',{j:JSON.stringify({...S,plans:{},ctrl:null}),pkey:S.pkey||'',busy:false})}
+function hostArm(keep){ON.done=null;ON.subm=[];ON.sent=false;S.ctrl=S.queue.includes(ON.me)?ON.me:null;if(!keep||!P)P={mv:{},ac:{},sel:null};
+ if(!keep)pub();
+ if(ON.pl)ON.pl();const key=S.pkey;
+ ON.pl=NET.on(`${base()}/plans/${key}`,v=>{if(!ON||S.pkey!==key)return;v=v||{};ON.subm=Object.keys(v);
+  for(const k in v){try{S.plans[k]=JSON.parse(v[k])}catch(e){S.plans[k]={}}}
+  if(ON.subm.includes(ON.me)){ON.sent=true;S.ctrl=null}
+  if(S.queue.every(c=>v[c]))hostResolve();else render()});
+ stopTimer();if(S.ctrl)startTimer();render()}
+function hostResolve(){if(!ON||ON.done===S.pkey)return;ON.done=S.pkey;if(ON.pl){ON.pl();ON.pl=null}
+ S.ctrl=null;NET.update(base()+'/state',{busy:true});resolve(S.queue.length?30:450)}
+function guestState(v){if(!ON||!v||!v.j)return;S=JSON.parse(v.j);busy=!!v.busy;
+ if(S.pkey!==ON.pkey){ON.pkey=S.pkey;ON.sent=false;ON.subm=[];P={mv:{},ac:{},sel:null};if(ON.pl)ON.pl();const key=S.pkey;
+  ON.pl=NET.on(`${base()}/plans/${key}`,x=>{if(!ON||ON.pkey!==key)return;ON.subm=Object.keys(x||{});if(ON.subm.includes(ON.me)&&!ON.sent){ON.sent=true;S.ctrl=null;stopTimer()}render()})}
+ S.ctrl=!S.over&&!busy&&!ON.sent&&S.queue.includes(ON.me)?ON.me:null;
+ stopTimer();if(S.ctrl)startTimer();$('#ovLobby').classList.remove('show');render();if(S.over)showEnd()}
+function sendPlan(plan){const key=S.pkey,me=S.ctrl;ON.sent=true;S.ctrl=null;
+ NET.set(`${base()}/plans/${key}/${me}`,JSON.stringify(plan)).catch(e=>{console.error(e);ON.sent=false;S.ctrl=me;render();alertBar('送信に失敗しました。もう一度「提出」を押してください。')});render()}
+function alertBar(t){$('#barIn').insertAdjacentHTML('beforeend',`<span class="warn">${esc(t)}</span>`)}
+function loadLocal(){S=null;HIST=[];try{const d=JSON.parse(localStorage.getItem('xfair-v5')||'null');if(d&&d.S&&d.S.bs){S=d.S;HIST=d.H||[]}}catch(e){S=null}
+ if(S){if(S.over){render();showEnd()}else if(S.queue&&S.queue.length)nextInput();else{S.ctrl=null;render();resolve(200)}}
+ else newGame({n:2,opp:'C',s0:0,s1:1,hum:{A:1},lv:1,rounds:20,timer:false})}
+
 /* ---------- UI ---------- */
-const view=()=>S.ctrl||humans()[0];
+const view=()=>ON&&ON.me?ON.me:S.ctrl||humans()[0];
 function drawTimer(){const el=$('#tm');if(!el)return;if(!tick){el.textContent='';return}
  const s=Math.ceil(Math.max(0,S.deadline-Date.now())/1000);el.textContent=`残り ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;el.classList.toggle('low',s<=30)}
+function onBar(){if(!ON||!S)return'';let h=`<span class="onl">オンライン：<b>${ON.me||'—'}国</b>${ON.role==='host'?'（部屋主）':''}</span>`;
+ if(!S.over&&S.queue&&S.queue.length)h+=`<span class="note">提出：${S.queue.map(c=>`${c}国${ON.subm.includes(c)?'✓':'…'}`).join(' ')}</span>`;
+ if(!S.over&&!S.ctrl&&!busy&&ON.meta&&ON.meta.status==='play')h+=`<span class="note">${S.queue.includes(ON.me)?'提出しました。':'この手番では入力はありません。'}他の国を待っています…</span>`;
+ return h}
 function sumCost(){return Object.values(P?P.ac:{}).reduce((z,a)=>z+(a&&a.k==='sum'&&a.t?cost(a.t):0),0)}
 function renderBar(){const v=view(),s=aSide(),ph=S.over?'終了':busy?'処理中…':S.phase==='move'?'移動フェイズ':'アクションフェイズ';
  let w='';if(S.ctrl&&S.phase==='action'){const t=sumCost(),st=C(S.ctrl).st;if(t)w+=`<span class="${t>st?'warn':''}">召喚合計 ${t} ／ 保有 ${st}${t>st?'（超過：召喚は全部失敗）':''}</span>`;
   const ids=Object.values(P.ac).filter(a=>a&&a.k==='re'&&a.pid!=null).map(a=>a.pid);if(new Set(ids).size<ids.length)w+=' <span class="warn">同じ駒を2盤で転生指定（両方失敗）</span>'}
  const act=S.ctrl?actBoards(S.ctrl).map(b=>b.name).join('・'):'';
  $('#barIn').innerHTML=`<span class="tn">ターン ${Math.min(S.turn,S.cfg.rounds*2)} / ${S.cfg.rounds*2}</span><span>${SN[s]}ターン</span><span class="ph">${ph}</span>
-  ${S.ctrl?`<span>入力中：<b>${S.ctrl}国</b>（手番：${act}）</span>`:''}<span class="tm" id="tm"></span>${S.cs.some(c=>!c.human)?`<button class="lvc" id="bLv">CPU：${['やさしい','ふつう','つよい','超つよい'][S.cfg.lv]}</button>`:''}${w}
+  ${S.ctrl?`<span>入力中：<b>${S.ctrl}国</b>（手番：${act}）</span>`:''}<span class="tm" id="tm"></span>${S.cs.some(c=>!c.human)?(ON?`<span class="note">CPU：${['やさしい','ふつう','つよい','超つよい'][S.cfg.lv]}</span>`:`<button class="lvc" id="bLv">CPU：${['やさしい','ふつう','つよい','超つよい'][S.cfg.lv]}</button>`):''}${w}${onBar()}
   <button id="bSub" ${!S.ctrl||busy||S.over?'disabled':''}>${S.phase==='move'?'移動を提出':'アクションを提出'}</button>
   <div class="stones">${S.cs.map(c=>`<span class="${c.id===v?'me':''}"><b>${cl(c.id)}</b> 霊石 ${c.st}</span>`).join('')}</div>`;drawTimer()}
 function boardHTML(b,o){const L=S.last[b.id],lm=L&&L.turn>=S.turn-1?L:null;
@@ -466,17 +576,35 @@ $('#bar').addEventListener('click',e=>{if(e.target.closest('#bLv'))return openSe
  submit()});
 $('#hGo').onclick=()=>{$('#ovHand').classList.remove('show');startTimer();render()};
 $('#bUndo').onclick=undo;
+function openOn(){$('#oMsg').textContent='';$('#oNow').innerHTML=ON?`<p>いまの部屋：<b>${esc(ON.word)}</b>（${ON.me||'—'}国）　<button id="oLeave">部屋を抜ける</button></p>`:'';$('#ovOn').classList.add('show');$('#oWord').focus()}
+$('#bOn').onclick=openOn;$('#oClose').onclick=()=>$('#ovOn').classList.remove('show');
+$('#ovOn').addEventListener('click',e=>{if(e.target.id==='oLeave'){leaveOnline();$('#ovOn').classList.remove('show')}});
+$('#oJoin').onclick=()=>enterRoom($('#oWord').value,false);
+$('#oMake').onclick=()=>{const w=$('#oWord').value.trim();if(w.length<6){$('#oMsg').textContent='合言葉は6文字以上にしてください。';return}PEND=w;$('#ovOn').classList.remove('show');openSet(true)};
+$('#ovLobby').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!ON)return;
+ if(b.dataset.seat){NET.set(`${base()}/joins/${ON.cid}`,{want:b.dataset.seat,t:Date.now()});$('#lbMsg').textContent='参加を申し込みました…';return}
+ if(b.id==='lbStart'){hostStart();return}
+ if(b.id==='lbClose'){NET.set(base(),null);leaveOnline();return}
+ if(b.id==='lbLeave'){const me=ON.me,id=base(),c=ON.cid;NET.set(`${id}/joins/${c}`,null);if(me)NET.set(`${id}/seats/${me}`,null);leaveOnline()}});
 $('#bRules').onclick=()=>$('#rules').scrollIntoView({behavior:'smooth'});
 function ids(){const n=+$('#fN').value;return n===2&&$('#fOpp').value==='C'?['A','B','C']:['A','B']}
 function drawHum(h){$('#fHum').innerHTML=ids().map(id=>`<label><input type="checkbox" value="${id}" ${h[id]?'checked':''}> ${id}国</label>`).join('');
+ const pv=$('#fMe2').value||'A';$('#fMe2').innerHTML=ids().map(id=>`<option value="${id}" ${id===pv?'selected':''}>${id}国</option>`).join('');
  document.querySelectorAll('.r2').forEach(el=>el.style.display=$('#fN').value==='2'?'':'none')}
 $('#fN').onchange=$('#fOpp').onchange=()=>{const h={};document.querySelectorAll('#fHum input:checked').forEach(c=>h[c.value]=1);drawHum(h)};
-function openSet(){if(S){const c=S.cfg;$('#fN').value=c.n;$('#fOpp').value=c.opp;$('#fS0').value=c.s0;$('#fS1').value=c.s1;document.querySelector(`input[name=lv][value="${c.lv}"]`).checked=true;$('#fRounds').value=c.rounds;$('#fTimer').value=c.timer?1:0}
+let PEND=null,SETON=false;
+function openSet(online){SETON=online===true;$('#setT').textContent=SETON?`部屋の設定（合言葉：${PEND}）`:'ゲームの設定';$('#fGo').textContent=SETON?'部屋を作る':'この設定で開始';
+ ['rowHum','noteHum'].forEach(i=>$('#'+i).style.display=SETON?'none':'');['rowMe2','noteMe2'].forEach(i=>$('#'+i).style.display=SETON?'':'none');
+ if(S){const c=S.cfg;$('#fN').value=c.n;$('#fOpp').value=c.opp;$('#fS0').value=c.s0;$('#fS1').value=c.s1;document.querySelector(`input[name=lv][value="${c.lv}"]`).checked=true;$('#fRounds').value=c.rounds;$('#fTimer').value=c.timer?1:0}
  drawHum(S?S.cfg.hum:{A:1});$('#ovSet').classList.add('show')}
 $('#bNew').onclick=openSet;$('#eNew').onclick=()=>{$('#ovEnd').classList.remove('show');openSet()};
 $('#eClose').onclick=()=>$('#ovEnd').classList.remove('show');
 $('#fCancel').onclick=()=>$('#ovSet').classList.remove('show');
-$('#fGo').onclick=()=>{const hum={};document.querySelectorAll('#fHum input:checked').forEach(c=>hum[c.value]=1);if(!Object.keys(hum).length)hum.A=1;
+$('#fGo').onclick=async()=>{
+ if(SETON){const cfg={n:+$('#fN').value,opp:$('#fOpp').value,s0:+$('#fS0').value,s1:+$('#fS1').value,hum:{},lv:+document.querySelector('input[name=lv]:checked').value,rounds:Math.max(1,Math.min(200,+$('#fRounds').value||20)),timer:$('#fTimer').value==='1'};
+  $('#ovSet').classList.remove('show');$('#ovOn').classList.add('show');$('#oWord').value=PEND;const ok=await enterRoom(PEND,true,cfg,$('#fMe2').value);if(ok)$('#ovOn').classList.remove('show');return}
+ if(ON)leaveOnline(true);
+ const hum={};document.querySelectorAll('#fHum input:checked').forEach(c=>hum[c.value]=1);if(!Object.keys(hum).length)hum.A=1;
  $('#ovSet').classList.remove('show');$('#ovHand').classList.remove('show');busy=false;
  newGame({n:+$('#fN').value,opp:$('#fOpp').value,s0:+$('#fS0').value,s1:+$('#fS1').value,hum,lv:+document.querySelector('input[name=lv]:checked').value,rounds:Math.max(1,Math.min(200,+$('#fRounds').value||20)),timer:$('#fTimer').value==='1'})};
 
@@ -485,9 +613,11 @@ $('#mvs').innerHTML='PNRBSGQK'.split('').map(t=>{const[sl,vs]=MV[t],m={};
  let h='<div class="bd">';for(let i=0;i<25;i++)h+=`<span class="q ${i===12?'':m[i]?(sl?'m2':'m1'):''}">${i===12?`<b class="p0">${ch(t)}</b>`:''}</span>`;
  return `<div class="mv"><b>${nm(t)}</b> ${cost(t)?`— 霊石${cost(t)}`:t==='Q'?'— 覚醒・特殊召喚のみ':'— 召喚不可'}${h}</div></div>`}).join('');
 
-try{const d=JSON.parse(localStorage.getItem('xfair-v5')||'null');if(d&&d.S&&d.S.bs){S=d.S;HIST=d.H||[]}}catch(e){S=null}
-if(S){if(S.over){render();showEnd()}else if(S.queue&&S.queue.length)nextInput();else{S.ctrl=null;render();resolve(200)}}
-else{newGame({n:2,opp:'C',s0:0,s1:1,hum:{A:1},lv:1,rounds:20,timer:false});openSet()}
+let ONW=null;try{ONW=JSON.parse(localStorage.getItem('xf-online')||'null')}catch(e){}
+let had=false;try{had=!!localStorage.getItem('xfair-v5')}catch(e){}
+loadLocal();
+if(ONW&&ONW.word){$('#oWord').value=ONW.word;enterRoom(ONW.word,false).then(ok=>{if(!ok){try{localStorage.removeItem('xf-online')}catch(e){}$('#ovOn').classList.add('show')}})}
+else if(!had)openSet()
 }
 </script>
 </body>
