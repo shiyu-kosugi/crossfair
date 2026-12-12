@@ -163,7 +163,7 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
  <div class="fr"><span>盤の数</span><select id="fN"><option value="2">2盤同時（転生あり）</option><option value="1">1盤（1対1）</option></select></div>
  <div class="fr r2"><span>盤②の相手</span><select id="fOpp"><option value="C">別の国（C国）</option><option value="B">同じ国（B国）</option></select></div>
  <div class="fr"><span>盤①のA国</span><select id="fS0"><option value="0">先手（左・青）</option><option value="1">後手（右・赤）</option></select></div>
- <div class="fr r2"><span>盤②のA国</span><select id="fS1"><option value="0" selected>先手（左・青）</option><option value="1">後手（右・赤）</option></select></div>
+ <div class="fr r2"><span>盤②のA国</span><select id="fS1"><option value="0">先手（左・青）</option><option value="1" selected>後手（右・赤）</option></select></div>
  <p class="note r2">手番の盤ごとに1駒ずつ動かせます。両方先手（または両方後手）なら、手番のたびに2盤を同時に指します。先手と後手を混ぜると、毎ターン片方の盤だけが手番になります。本番は4盤のうち2盤が先手、2盤が後手で、毎ターン2盤を同時に指します。</p>
  <div class="fr"><span>人間が担当</span><div class="hs" id="fHum"></div></div>
  <p class="note">チェックしない国はCPUです。2国以上にチェックすると、同じ画面で交代して入力します。</p>
@@ -250,7 +250,7 @@ function standings(){const rows=S.cs.map(c=>({id:c.id,pt:0,cum:0,beat:{}}));cons
 /* ---------- flow ---------- */
 function addLog(t,c=''){S.log.unshift({t,c});if(S.log.length>600)S.log.length=600}
 const snap=()=>JSON.stringify({...S,log:[]});
-function save(){try{localStorage.setItem('xfair-v4',JSON.stringify({S,H:HIST.slice(-100)}))}catch(e){}}
+function save(){try{localStorage.setItem('xfair-v5',JSON.stringify({S,H:HIST.slice(-100)}))}catch(e){}}
 function newGame(cfg){stopTimer();
  const p1=cfg.s0?['B','A']:['A','B'],o=cfg.n===2?cfg.opp:null,p2=o&&(cfg.s1?[o,'A']:['A',o]);
  const pairs=cfg.n===2?[p1,p2]:[p1],ids=[...new Set(pairs.flat())].sort();
@@ -445,9 +445,9 @@ $('#mvs').innerHTML='PNRBSGQK'.split('').map(t=>{const[sl,vs]=MV[t],m={};
  let h='<div class="bd">';for(let i=0;i<25;i++)h+=`<span class="q ${i===12?'':m[i]?(sl?'m2':'m1'):''}">${i===12?`<b class="p0">${ch(t)}</b>`:''}</span>`;
  return `<div class="mv"><b>${nm(t)}</b> ${cost(t)?`— 霊石${cost(t)}`:t==='Q'?'— 覚醒・特殊召喚のみ':'— 召喚不可'}${h}</div></div>`}).join('');
 
-try{const d=JSON.parse(localStorage.getItem('xfair-v4')||'null');if(d&&d.S&&d.S.bs){S=d.S;HIST=d.H||[]}}catch(e){S=null}
+try{const d=JSON.parse(localStorage.getItem('xfair-v5')||'null');if(d&&d.S&&d.S.bs){S=d.S;HIST=d.H||[]}}catch(e){S=null}
 if(S){if(S.over){render();showEnd()}else if(S.queue&&S.queue.length)nextInput();else{S.ctrl=null;render();resolve(200)}}
-else{newGame({n:2,opp:'C',s0:0,s1:0,hum:{A:1},lv:1,rounds:20,timer:false});openSet()}
+else{newGame({n:2,opp:'C',s0:0,s1:1,hum:{A:1},lv:1,rounds:20,timer:false});openSet()}
 }
 </script>
 </body>
