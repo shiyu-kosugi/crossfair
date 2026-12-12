@@ -146,7 +146,7 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
 .act{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 .go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:900}
 .lvp{margin:4px 0 14px}
-.lvs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.lvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:6px}
 .lvs label{cursor:pointer}.lvs input{position:absolute;opacity:0}
 .lvs span{display:grid;gap:2px;border:2px solid var(--line);border-radius:10px;padding:10px;min-height:76px;background:var(--card)}
 .lvs small{font-size:12px;color:var(--mut);line-height:1.35}
@@ -159,7 +159,8 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
  <div class="lvp"><b>CPUの強さ</b><div class="lvs" id="fLv">
   <label><input type="radio" name="lv" value="0"><span><b>やさしい</b><small>1手だけ読む。ミスも多い</small></span></label>
   <label><input type="radio" name="lv" value="1" checked><span><b>ふつう</b><small>相手の返し手まで読む</small></span></label>
-  <label><input type="radio" name="lv" value="2"><span><b>つよい</b><small>3手先まで読む</small></span></label></div></div>
+  <label><input type="radio" name="lv" value="2"><span><b>つよい</b><small>3手先まで読む</small></span></label>
+  <label><input type="radio" name="lv" value="3"><span><b>超つよい</b><small>時間いっぱい深く読み、取り合いは最後まで。召喚も先を読んで選ぶ</small></span></label></div></div>
  <div class="fr"><span>盤の数</span><select id="fN"><option value="2">2盤同時（転生あり）</option><option value="1">1盤（1対1）</option></select></div>
  <div class="fr r2"><span>盤②の相手</span><select id="fOpp"><option value="C">別の国（C国）</option><option value="B">同じ国（B国）</option></select></div>
  <div class="fr"><span>盤①のA国</span><select id="fS0"><option value="0">先手（左・青）</option><option value="1">後手（右・赤）</option></select></div>
@@ -209,11 +210,13 @@ function gen(cd,s){const out=[],dir=s?-1:1;
  return out}
 function mk(cd,m,s){const p=cd[m[0]],cap=cd[m[1]];cd[m[1]]=cType(p)==='P'&&inZone(m[1],1-s)?s*8+7:p;cd[m[0]]=0;return[cap,p]}
 function um(cd,m,u){cd[m[0]]=u[1];cd[m[1]]=u[0]}
+let SPX=[true,true],DL=0,NODES=0,STOP=false;
 function ev(cd,s,dec){let sc=0,k0=0,k1=0,m0=0,m1=0;
  for(let i=0;i<N;i++){const p=cd[i];if(!p)continue;const ps=cSide(p),t=cType(p),c=i%COLS,adv=ps?8-c:c;let v=val(t)+adv*.03;
   if(t==='P')v+=adv*.05;if(t==='K'){ps?k1=1:k0=1;v=0}sc+=ps===s?v:-v}
  for(const m of MINES){const p=cd[m];if(p)cSide(p)?m1++:m0++}
- sc+=(Math.min(3,s?m1:m0)-Math.min(3,s?m0:m1))*MW;
+ const mo=s?m1:m0,mp=s?m0:m1;sc+=(Math.min(3,mo)-Math.min(3,mp))*MW;
+ if(mo>=3&&!SPX[1-s])sc-=5;if(mp>=3&&!SPX[s])sc+=5;
  if(!dec){if(!(s?k1:k0))sc-=BIG;if(!(s?k0:k1))sc+=BIG}
  return sc}
 const ord=p=>p?(cType(p)==='K'?100:val(cType(p))):0;
@@ -224,12 +227,48 @@ function nmx(cd,s,d,a,b,dec){if(d<=0)return ev(cd,s,dec);
   if(!dec&&tg&&cType(tg)==='K')sc=BIG+d;else{const u=mk(cd,m,s);sc=-nmx(cd,1-s,d-1,-b,-a,dec);um(cd,m,u)}
   if(sc>best)best=sc;if(best>a)a=best;if(a>=b)break}
  return best}
-function cpuMove(b,s){const lv=S.cfg.lv,depth=[1,2,3][lv],noise=[1.4,.3,.06][lv],cd=codes(b),dec=!!b.king;
+/* 超つよい: 反復深化＋静止探索（駒の取り合いを最後まで読む）＋時間制限 */
+const mvv=(cd,m,s)=>(cd[m[1]]?ord(cd[m[1]])*10-ord(cd[m[0]]):0)+(cType(cd[m[0]])==='P'&&inZone(m[1],1-s)?80:0);
+function qs(cd,s,a,b,dec,qd){const st=ev(cd,s,dec);if(st>=b)return st;if(st>a)a=st;if(qd<=0)return st;
+ const ms=gen(cd,s).filter(m=>cd[m[1]]||(cType(cd[m[0]])==='P'&&inZone(m[1],1-s)));ms.sort((x,y)=>mvv(cd,y,s)-mvv(cd,x,s));
+ for(const m of ms){const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')return BIG;
+  const u=mk(cd,m,s);const sc=-qs(cd,1-s,-b,-a,dec,qd-1);um(cd,m,u);if(sc>=b)return sc;if(sc>a)a=sc}
+ return a}
+function deep(cd,s,d,a,b,dec){if((++NODES&1023)===0&&performance.now()>DL)STOP=true;if(STOP)return 0;
+ if(d<=0)return qs(cd,s,a,b,dec,6);
+ const ms=gen(cd,s);if(!ms.length)return ev(cd,s,dec);
+ ms.sort((x,y)=>mvv(cd,y,s)-mvv(cd,x,s));let best=-Infinity;
+ for(const m of ms){const tg=cd[m[1]];let sc;
+  if(!dec&&tg&&cType(tg)==='K')sc=BIG+d;else{const u=mk(cd,m,s);sc=-deep(cd,1-s,d-1,-b,-a,dec);um(cd,m,u)}
+  if(STOP)return 0;if(sc>best)best=sc;if(best>a)a=best;if(a>=b)break}
+ return best}
+function cpuDeep(b,s,ms_=1300){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=performance.now()+ms_;STOP=false;NODES=0;
+ let order=gen(cd,s);order.sort((x,y)=>mvv(cd,y,s)-mvv(cd,x,s));order.push(null);let best=order[0];
+ for(let d=1;d<=8;d++){let cb=null,cs=-Infinity;const sc=[];
+  for(const m of order){let v;
+   if(m===null)v=-deep(cd,1-s,d-1,-Infinity,-cs,dec)-.05;
+   else{const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')v=BIG*2;else{const u=mk(cd,m,s);v=-deep(cd,1-s,d-1,-Infinity,-cs,dec);um(cd,m,u)}}
+   if(STOP)break;sc.push([m,v]);if(v>cs){cs=v;cb=m}}
+  if(STOP){if(cb!==null&&sc.length&&sc[0][0]===best&&cb!==best&&cs>sc[0][1])best=cb;break}
+  best=cb;const rest=sc.sort((x,y)=>y[1]-x[1]).map(x=>x[0]);order=rest.concat(order.filter(m=>!rest.includes(m)));
+  if(cs>BIG/2)break}
+ return best}
+function cpuMove(b,s){const lv=S.cfg.lv;if(lv>=3)return cpuDeep(b,s);
+ const depth=[1,2,3][lv],noise=[1.4,.3,.06][lv],cd=codes(b),dec=!!b.king;SPX=b.sp;
  const ms=gen(cd,s);ms.sort((x,y)=>ord(cd[y[1]])-ord(cd[x[1]]));let best=null,bs=-Infinity;
  for(const m of[...ms,null]){let sc;
   if(m===null)sc=-nmx(cd,1-s,depth-1,-Infinity,-(bs-noise),dec)-.05;
   else{const tg=cd[m[1]];if(!dec&&tg&&cType(tg)==='K')sc=BIG*2;else{const u=mk(cd,m,s);sc=-nmx(cd,1-s,depth-1,-Infinity,-(bs-noise),dec);um(cd,m,u)}}
   sc+=Math.random()*noise;if(sc>bs){bs=sc;best=m}}
+ return best}
+/* 超つよい: 召喚する駒と場所を、置いた後の局面を読んで選ぶ */
+function bestSummon(b,s,bud){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=performance.now()+600;STOP=false;
+ const look=()=>-deep(cd,1-s,2,-Infinity,Infinity,dec);
+ let best=null,bs=look();if(STOP)return null;
+ const att=new Set(gen(cd,1-s).map(m=>m[1]));
+ for(const t of['R','B','G','N','S','P']){if(cost(t)>bud)continue;
+  const em=squares(b,s,t).sort((x,y)=>(att.has(x)?1:0)-(att.has(y)?1:0)||Math.abs(((x/COLS)|0)-4)-Math.abs(((y/COLS)|0)-4)).slice(0,4);
+  for(const i of em){cd[i]=s*8+T.indexOf(t)+1;const v=look()-cost(t)*.45;cd[i]=0;if(STOP)return best;if(v>bs+.3){bs=v;best={k:'sum',t,sq:i}}}}
  return best}
 const legalFrom=(b,i)=>{const p=b.cells[i];if(!p)return[];return gen(codes(b),p.s).filter(m=>m[0]===i).map(m=>m[1])};
 const pawnRow=(b,s,r)=>{for(let c=0;c<COLS;c++){const p=b.cells[r*COLS+c];if(p&&p.s===s&&p.t==='P')return true}return false};
@@ -305,6 +344,7 @@ function cpuActs(cid){const acts={},used=new Set();let bud=C(cid).st;
     const free=c.b.king||surplus(c.b,c.b.pl.indexOf(cid))-val(c.p.t)>3;
     if(free&&squares(b,s,c.p.t).length&&(!src||val(c.p.t)>val(src.p.t)))src=c}
    if(src){used.add(src.p.id);acts[b.id]={k:'re',pid:src.p.id,sq:pickSq(b,s,squares(b,s,src.p.t))};continue}}
+  if(S.cfg.lv>=3){const bsm=bestSummon(b,s,bud);if(bsm){bud-=cost(bsm.t);acts[b.id]=bsm}continue}
   let t=bud>=10?'R':bud>=9?'B':bud>=6?'G':bud>=5?'S':null;
   if(t&&t!=='R'&&n<1&&Math.random()<.35)t=null;
   if(!t&&bud>=2&&Math.random()<.3)t='P';
@@ -351,7 +391,7 @@ function renderBar(){const v=view(),s=aSide(),ph=S.over?'終了':busy?'処理中
   const ids=Object.values(P.ac).filter(a=>a&&a.k==='re'&&a.pid!=null).map(a=>a.pid);if(new Set(ids).size<ids.length)w+=' <span class="warn">同じ駒を2盤で転生指定（両方失敗）</span>'}
  const act=S.ctrl?actBoards(S.ctrl).map(b=>b.name).join('・'):'';
  $('#barIn').innerHTML=`<span class="tn">ターン ${Math.min(S.turn,S.cfg.rounds*2)} / ${S.cfg.rounds*2}</span><span>${SN[s]}ターン</span><span class="ph">${ph}</span>
-  ${S.ctrl?`<span>入力中：<b>${S.ctrl}国</b>（手番：${act}）</span>`:''}<span class="tm" id="tm"></span>${S.cs.some(c=>!c.human)?`<button class="lvc" id="bLv">CPU：${['やさしい','ふつう','つよい'][S.cfg.lv]}</button>`:''}${w}
+  ${S.ctrl?`<span>入力中：<b>${S.ctrl}国</b>（手番：${act}）</span>`:''}<span class="tm" id="tm"></span>${S.cs.some(c=>!c.human)?`<button class="lvc" id="bLv">CPU：${['やさしい','ふつう','つよい','超つよい'][S.cfg.lv]}</button>`:''}${w}
   <button id="bSub" ${!S.ctrl||busy||S.over?'disabled':''}>${S.phase==='move'?'移動を提出':'アクションを提出'}</button>
   <div class="stones">${S.cs.map(c=>`<span class="${c.id===v?'me':''}"><b>${cl(c.id)}</b> 霊石 ${c.st}</span>`).join('')}</div>`;drawTimer()}
 function boardHTML(b,o){const L=S.last[b.id],lm=L&&L.turn>=S.turn-1?L:null;
