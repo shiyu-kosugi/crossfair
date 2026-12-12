@@ -35,7 +35,7 @@ header p{margin:6px 0 0;color:#d9d0f5;font-size:15px}
 header a{color:#fff;border:1px solid #5a4891;background:#3d2d6b;border-radius:8px;padding:10px 14px;text-decoration:none;display:inline-block}
 </style>
 <header><div class="wrap">
- <div><h1>AI対局・棋譜</h1><p>召喚士のチェス（12/12 訂正版ルール・1盤）— AI同士を戦わせて、棋譜を1手ずつ研究する（最強AI搭載）</p></div>
+ <div><h1>AI対局・棋譜</h1><p>召喚士のチェス（12/12 訂正版ルール・1盤）— AI同士を戦わせて、棋譜を1手ずつ研究する（神・最強AI搭載）</p></div>
  <a href="index.html">対戦サイトに戻る</a>
 </div></header>
 
@@ -47,9 +47,9 @@ header a{color:#fff;border:1px solid #5a4891;background:#3d2d6b;border-radius:8p
 #prog{font-weight:700}
 </style>
 <div class="wrap setup">
- <label><span class="c0">先手（左・青）のAI</span><select id="lv0"><option value="0">やさしい</option><option value="1">ふつう</option><option value="2">つよい</option><option value="3">超つよい</option><option value="4" selected>最強</option></select></label>
- <label><span class="c1">後手（右・赤）のAI</span><select id="lv1"><option value="0">やさしい</option><option value="1">ふつう</option><option value="2">つよい</option><option value="3">超つよい</option><option value="4" selected>最強</option></select></label>
- <label>超つよい・最強の考える時間（1手）<select id="tm"><option value="500">0.5秒（速い）</option><option value="1300" selected>1.3秒（対戦サイトと同じ）</option><option value="3000">3秒（より深く）</option></select></label>
+ <label><span class="c0">先手（左・青）のAI</span><select id="lv0"><option value="0">やさしい</option><option value="1">ふつう</option><option value="2">つよい</option><option value="3">超つよい</option><option value="4" selected>最強</option><option value="5">神</option></select></label>
+ <label><span class="c1">後手（右・赤）のAI</span><select id="lv1"><option value="0">やさしい</option><option value="1">ふつう</option><option value="2">つよい</option><option value="3">超つよい</option><option value="4" selected>最強</option><option value="5">神</option></select></label>
+ <label>超つよい・最強・神の考える時間（1手）<select id="tm"><option value="500">0.5秒（速い）</option><option value="1300" selected>1.3秒（対戦サイトと同じ）</option><option value="3000">3秒（より深く）</option><option value="4000">4秒（神の標準）</option></select></label>
  <label>ラウンド数<input id="rd" type="number" min="1" max="100" value="20" style="width:6em"></label>
  <span class="ck"><input type="checkbox" id="rnd" checked><label for="rnd" style="color:var(--ink);font-size:14px">序盤（3ラウンド）に少し揺らぎを入れる</label></span>
  <button class="go" id="bStart">対局開始</button><button id="bStop" disabled>中断</button>
@@ -210,7 +210,8 @@ function cpuDeep(b,s,ms_=1300){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=perfor
 function isBg(b){return S&&S.cfg&&S.cfg.n===10&&!!S.cs&&!b.pl.some(c=>C(c).human)}
 function bLv(b){if(!S.cfg||S.cfg.n!==10||S.cfg.bg==='same')return S.cfg.lv;return isBg(b)?Math.min(1,S.cfg.lv):S.cfg.lv}
 function cpuMove(b,s){setAg(b,s);try{return cpuMove0(b,s)}finally{clrAg()}}
-function cpuMove0(b,s){const lv=bLv(b);if(lv>=4){const Pn=xplan(b,s,S.turn,S.cfg.rounds*2,C(b.pl[s]).st,2000,S.turn<=6);XPL[b.id]={turn:S.turn,a:Pn.a};return Pn.m}if(lv>=3)return cpuDeep(b,s);
+const PRE={};
+function cpuMove0(b,s){const lv=bLv(b);if(lv>=5){const r=PRE[b.id];if(r&&r.turn===S.turn){XPL[b.id]={turn:S.turn,a:r.a};return r.m}const q=godMain({b:xlite(b),s,turn:S.turn,total:S.cfg.rounds*2,bud:C(b.pl[s]).st,ms:GODMS,rnd:S.turn<=6,ag:{...AG},w:GODW});XPL[b.id]={turn:S.turn,a:q.a};return q.m}if(lv>=4){const Pn=xplan(b,s,S.turn,S.cfg.rounds*2,C(b.pl[s]).st,2000,S.turn<=6);XPL[b.id]={turn:S.turn,a:Pn.a};return Pn.m}if(lv>=3)return cpuDeep(b,s);
  const depth=[1,2,3][lv],noise=[1.4,.3,.06][lv],cd=codes(b),dec=!!b.king;SPX=b.sp;
  const ms=gen(cd,s);ms.sort((x,y)=>ord(cd[y[1]])-ord(cd[x[1]]));let best=null,bs=-Infinity;
  for(const m of[...ms,null]){let sc;
@@ -325,13 +326,29 @@ function standings(){const rows=S.cs.map(c=>({id:c.id,pt:0,cum:0,beat:{}}));cons
  rows.sort((a,b)=>b.pt-a.pt||b.h2h-a.h2h||b.cum-a.cum);
  rows.forEach((r,k)=>{const p=rows[k-1];r.rank=p&&p.pt===r.pt&&p.h2h===r.h2h&&p.cum===r.cum?p.rank:k+1});return rows}
 
+/* ===== 神: Web Workerで並列・長考 ===== */
+const BASEW={...XW},GODW={...XW,race0:.8,race1:3.1,ks:.3,ksq:.6,ksp:.12,stone:.35},GODMS=4000;
+let WP=null;
+function engSrc(){const A='const ROWS'+'=9',E='/*ENG-'+'END*/',t=[...document.scripts].map(x=>x.textContent).find(x=>x.includes(A)&&x.includes(E));return t.slice(t.indexOf(A),t.lastIndexOf(E))}
+function pool(){if(WP!==null)return WP;try{
+ const src=engSrc()+"\nS={nid:1,cfg:{lv:5}};\nonmessage=e=>{const q=e.data;Object.assign(XW,q.w);AG=q.ag||{me:-1,mode:'nor'};const r=xplan(q.b,q.s,q.turn,q.total,q.bud,q.ms,q.rnd);postMessage({id:q.id,m:r.m,a:r.a,v:r.v,d:r.d})};";
+ const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'})),n=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1));
+ WP={ws:[],cb:{},id:0,rr:0};for(let i=0;i<n;i++){const w=new Worker(url);w.onmessage=e=>{const f=WP.cb[e.data.id];delete WP.cb[e.data.id];if(f)f(e.data)};w.onerror=()=>{};WP.ws.push(w)}
+ }catch(e){WP=false}return WP}
+function godMain(q){Object.assign(XW,q.w);const ag=AG;AG=q.ag||{me:-1,mode:'nor'};try{const r=xplan(q.b,q.s,q.turn,q.total,q.bud,q.ms,q.rnd);return{m:r.m,a:r.a,v:r.v,d:r.d}}finally{Object.assign(XW,BASEW);AG=ag}}
+function think(q){const P=pool();if(!P)return Promise.resolve(godMain(q));
+ return new Promise(res=>{const id=++P.id,w=P.ws[P.rr++%P.ws.length];let done=false;
+  const t=setTimeout(()=>{if(!done){done=true;delete P.cb[id];res(godMain(q))}},q.ms+15000);
+  P.cb[id]=r=>{if(!done){done=true;clearTimeout(t);res(r)}};
+  try{w.postMessage({...q,id})}catch(e){done=true;clearTimeout(t);res(godMain(q))}})}
+/*ENG-END*/
 
 function pickSq(b,s,em){const att=new Set(gen(codes(b),1-s).map(m=>m[1]));let best=em[0],bs=-Infinity;
  for(const i of em){const r=(i/COLS)|0,c=i%COLS;const sc=(att.has(i)?-5:0)+((s?c===7:c===1)?1:0)-.15*Math.abs(r-4)+Math.random()*.4;if(sc>bs){bs=sc;best=i}}
  return best}
 
 S={cfg:{lv:1},nid:1};let LASTEV=null,LASTSC=null;
-const LVN=['やさしい','ふつう','つよい','超つよい','最強'];let PLAN=null;
+const LVN=['やさしい','ふつう','つよい','超つよい','最強','神'];let PLAN=null;
 let REC=null,STEPS=[],cur=0,running=false,stopReq=false,follow=true,playT=null;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function newB(){S.nid=1;return{cells:initCells(),st:[0,0],cum:[0,0],gain:[0,0],sp:[false,false],king:null}}
@@ -344,7 +361,8 @@ function applyMove(b,s,m,e){if(!m)return true;const[f,t]=m,p=b.cells[f];if(!p||p
 function applyAct(b,s,a){if(!a)return true;const t=a.k==='sp'?'Q':a.t;if(!t||!okSq(b,s,t,a.sq))return false;
  if(a.k==='sum'){if(cost(t)>b.st[s])return false;b.st[s]-=cost(t)}else{if(!canSp(b,s))return false;b.sp[s]=true}
  b.cells[a.sq]={t,s,id:S.nid++};return true}
-function aiMove(b,s,cfg,turn){const lv=cfg.lv[s];S.cfg.lv=lv;LASTEV=null;LASTSC=null;let m;
+async function aiMove(b,s,cfg,turn){const lv=cfg.lv[s];S.cfg.lv=lv;LASTEV=null;LASTSC=null;let m;
+ if(lv>=5){const r=await think({b:xlite(b),s,turn,total:cfg.rounds*2,bud:b.st[s],ms:cfg.ms,rnd:cfg.rnd&&turn<=6,ag:{me:-1,mode:'nor'},w:GODW});PLAN={turn,a:r.a};LASTEV={v:r.v,d:r.d};return r.m}
  if(lv>=4){const Pn=xplan(b,s,turn,cfg.rounds*2,b.st[s],cfg.ms,cfg.rnd&&turn<=6);PLAN={turn,a:Pn.a};LASTEV={v:Pn.v,d:Pn.d};return Pn.m}
  if(lv>=3){m=cpuDeep(b,s,cfg.ms);if(cfg.rnd&&turn<=6&&LASTSC&&LASTSC.length>1){const bv=Math.max(...LASTSC.map(x=>x[1]));const c=LASTSC.filter(x=>x[1]>=bv-.25);m=c[Math.floor(Math.random()*c.length)][0]}}
  else m=cpuMove(b,s);
@@ -365,7 +383,7 @@ async function play(){if(running)return;stopPlay();
  for(let n=1;n<=cfg.rounds*2;n++){if(stopReq)break;const s=n%2?0:1;
   $('#prog').textContent=`対局中… ターン ${n} / ${cfg.rounds*2}（${s?'後手':'先手'}が考えています）`;await wait(30);
   const e={n,s,g:gainPhase(b,s)};
-  const m=aiMove(b,s,cfg,n);e.ev=LASTEV?Math.round(LASTEV.v*100)/100:null;e.d=LASTEV?LASTEV.d:null;
+  const m=await aiMove(b,s,cfg,n);e.ev=LASTEV?Math.round(LASTEV.v*100)/100:null;e.d=LASTEV?LASTEV.d:null;
   e.m=m||null;applyMove(b,s,m,e);
   const a=aiAct(b,s,cfg,n);if(a&&applyAct(b,s,a))e.a=a;
   REC.moves.push(e);STEPS.push({b:cloneB(b),e:REC.moves.length-1});

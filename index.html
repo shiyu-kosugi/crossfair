@@ -182,7 +182,8 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}
   <label><input type="radio" name="lv" value="1" checked><span><b>ふつう</b><small>相手の返し手まで読む</small></span></label>
   <label><input type="radio" name="lv" value="2"><span><b>つよい</b><small>3手先まで読む</small></span></label>
   <label><input type="radio" name="lv" value="3"><span><b>超つよい</b><small>時間いっぱい深く読み、取り合いは最後まで。召喚も先を読んで選ぶ</small></span></label>
-  <label><input type="radio" name="lv" value="4"><span><b>最強</b><small>局面を記憶してさらに深く読む。残りターンから霊石の勝負を逆算し、移動と召喚をまとめて考える（1盤2秒）</small></span></label></div></div>
+  <label><input type="radio" name="lv" value="4"><span><b>最強</b><small>局面を記憶してさらに深く読む。残りターンから霊石の勝負を逆算し、移動と召喚をまとめて考える（1盤2秒）</small></span></label>
+  <label><input type="radio" name="lv" value="5"><span><b>神</b><small>最強をAI同士の対局で鍛えた判断で、裏で1盤4秒じっくり読む（複数の盤は並列）</small></span></label></div></div>
  <div class="fr"><span>盤の数</span><select id="fN"><option value="10" selected>10盤（本番の全盤・他の盤はCPUが裏で進行）</option><option value="4">4盤同時（本番と同じ組み合わせ）</option><option value="2">2盤同時（転生あり）</option><option value="1">1盤（1対1）</option></select></div>
  <p class="note r10">本番の対戦表①〜⑩をすべて進めます。画面に出るのは人間が担当する国の盤だけで、残りの盤はCPU同士が裏で指します。A国の盤は① A対B・⑤ E対A・⑥ A対C・⑨ D対A です。</p>
  <div class="fr r10"><span>裏の盤のCPU</span><select id="fBg"><option value="fast" selected>速い（「ふつう」相当で計算）</option><option value="same">選んだ強さと同じ（1フェイズに時間がかかる）</option></select></div>
@@ -305,7 +306,8 @@ function cpuDeep(b,s,ms_=1300){const cd=codes(b),dec=!!b.king;SPX=b.sp;DL=perfor
 function isBg(b){return S&&S.cfg&&S.cfg.n===10&&!!S.cs&&!b.pl.some(c=>C(c).human)}
 function bLv(b){if(!S.cfg||S.cfg.n!==10||S.cfg.bg==='same')return S.cfg.lv;return isBg(b)?Math.min(1,S.cfg.lv):S.cfg.lv}
 function cpuMove(b,s){setAg(b,s);try{return cpuMove0(b,s)}finally{clrAg()}}
-function cpuMove0(b,s){const lv=bLv(b);if(lv>=4){const Pn=xplan(b,s,S.turn,S.cfg.rounds*2,C(b.pl[s]).st,2000,S.turn<=6);XPL[b.id]={turn:S.turn,a:Pn.a};return Pn.m}if(lv>=3)return cpuDeep(b,s);
+const PRE={};
+function cpuMove0(b,s){const lv=bLv(b);if(lv>=5){const r=PRE[b.id];if(r&&r.turn===S.turn){XPL[b.id]={turn:S.turn,a:r.a};return r.m}const q=godMain({b:xlite(b),s,turn:S.turn,total:S.cfg.rounds*2,bud:C(b.pl[s]).st,ms:GODMS,rnd:S.turn<=6,ag:{...AG},w:GODW});XPL[b.id]={turn:S.turn,a:q.a};return q.m}if(lv>=4){const Pn=xplan(b,s,S.turn,S.cfg.rounds*2,C(b.pl[s]).st,2000,S.turn<=6);XPL[b.id]={turn:S.turn,a:Pn.a};return Pn.m}if(lv>=3)return cpuDeep(b,s);
  const depth=[1,2,3][lv],noise=[1.4,.3,.06][lv],cd=codes(b),dec=!!b.king;SPX=b.sp;
  const ms=gen(cd,s);ms.sort((x,y)=>ord(cd[y[1]])-ord(cd[x[1]]));let best=null,bs=-Infinity;
  for(const m of[...ms,null]){let sc;
@@ -420,6 +422,22 @@ function standings(){const rows=S.cs.map(c=>({id:c.id,pt:0,cum:0,beat:{}}));cons
  rows.sort((a,b)=>b.pt-a.pt||b.h2h-a.h2h||b.cum-a.cum);
  rows.forEach((r,k)=>{const p=rows[k-1];r.rank=p&&p.pt===r.pt&&p.h2h===r.h2h&&p.cum===r.cum?p.rank:k+1});return rows}
 
+/* ===== 神: Web Workerで並列・長考 ===== */
+const BASEW={...XW},GODW={...XW,race0:.8,race1:3.1,ks:.3,ksq:.6,ksp:.12,stone:.35},GODMS=4000;
+let WP=null;
+function engSrc(){const A='const ROWS'+'=9',E='/*ENG-'+'END*/',t=[...document.scripts].map(x=>x.textContent).find(x=>x.includes(A)&&x.includes(E));return t.slice(t.indexOf(A),t.lastIndexOf(E))}
+function pool(){if(WP!==null)return WP;try{
+ const src=engSrc()+"\nS={nid:1,cfg:{lv:5}};\nonmessage=e=>{const q=e.data;Object.assign(XW,q.w);AG=q.ag||{me:-1,mode:'nor'};const r=xplan(q.b,q.s,q.turn,q.total,q.bud,q.ms,q.rnd);postMessage({id:q.id,m:r.m,a:r.a,v:r.v,d:r.d})};";
+ const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'})),n=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1));
+ WP={ws:[],cb:{},id:0,rr:0};for(let i=0;i<n;i++){const w=new Worker(url);w.onmessage=e=>{const f=WP.cb[e.data.id];delete WP.cb[e.data.id];if(f)f(e.data)};w.onerror=()=>{};WP.ws.push(w)}
+ }catch(e){WP=false}return WP}
+function godMain(q){Object.assign(XW,q.w);const ag=AG;AG=q.ag||{me:-1,mode:'nor'};try{const r=xplan(q.b,q.s,q.turn,q.total,q.bud,q.ms,q.rnd);return{m:r.m,a:r.a,v:r.v,d:r.d}}finally{Object.assign(XW,BASEW);AG=ag}}
+function think(q){const P=pool();if(!P)return Promise.resolve(godMain(q));
+ return new Promise(res=>{const id=++P.id,w=P.ws[P.rr++%P.ws.length];let done=false;
+  const t=setTimeout(()=>{if(!done){done=true;delete P.cb[id];res(godMain(q))}},q.ms+15000);
+  P.cb[id]=r=>{if(!done){done=true;clearTimeout(t);res(r)}};
+  try{w.postMessage({...q,id})}catch(e){done=true;clearTimeout(t);res(godMain(q))}})}
+/*ENG-END*/
 /* ---------- flow ---------- */
 function addLog(t,c='',b=null){if(b&&isBg(b))c=(c?c+' ':'')+'bgl';S.log.unshift({t,c});if(S.log.length>600)S.log.length=600}
 const snap=()=>JSON.stringify({...S,log:[]});
@@ -452,7 +470,12 @@ if(ON&&!ON.ready)return;
  if(ON){sendPlan(S.phase==='move'?{...P.mv}:{...P.ac});return}
  S.plans[S.ctrl]=S.phase==='move'?{...P.mv}:{...P.ac};S.queue.shift();
  if(S.queue.length)nextInput();else{S.ctrl=null;resolve(30)}}
-function resolve(delay){busy=true;render();const s0=S;setTimeout(()=>{if(S!==s0||(ON&&!ON.ready))return;busy=false;S.phase==='move'?resolveMoves():resolveActs()},delay)}
+async function preThink(){const s=aSide(),jobs=[];
+ for(const b of S.bs){const cid=b.pl[s];if(C(cid).human||bLv(b)<5)continue;setAg(b,s);const ag={...AG};clrAg();const turn=S.turn;
+  jobs.push(think({b:xlite(b),s,turn,total:S.cfg.rounds*2,bud:C(cid).st,ms:GODMS,rnd:turn<=6,ag,w:GODW}).then(r=>{PRE[b.id]={...r,turn}}))}
+ if(jobs.length)await Promise.all(jobs)}
+function resolve(delay){busy=true;render();const s0=S;setTimeout(async()=>{if(S!==s0||(ON&&!ON.ready))return;
+ if(S.phase==='move'){await preThink();if(S!==s0)return;busy=false;resolveMoves()}else{busy=false;resolveActs()}},delay)}
 function resolveMoves(){const s=aSide();
  for(const b of S.bs){const cid=b.pl[s];const m=C(cid).human?(S.plans[cid]||{})[b.id]:cpuMove(b,s);
   if(!m){addLog(`${b.name} ${cid}国：移動なし`,'g',b);continue}const[a,t]=m;
@@ -581,7 +604,7 @@ function renderLobby(){const m=ON.meta,cfg=m.cfg,host=ON.role==='host';
  const seats=idsOf(cfg).map(c=>{const who=ON.seats[c];const lab=who?(who===ON.cid?'<span class="me">あなた</span>':(who===m.hostId?'部屋主':'参加中')):'空き（開始時はCPU）';
   const btn=!host&&!ON.me&&!who?`<button data-seat="${c}" class="go">この国で参加</button>`:'';
   return `<div class="seat"><span><b>${c}国</b>　${lab}</span>${btn}</div>`}).join('');
- $('#lbIn').innerHTML=`<p>合言葉：<b>${esc(ON.word)}</b></p><p class="note">${pairs}／${cfg.rounds}ラウンド／制限時間${cfg.timer?'あり':'なし'}／CPU：${['やさしい','ふつう','つよい','超つよい','最強'][cfg.lv]}${cfg.att&&Object.keys(cfg.att).length?'／態度：'+Object.entries(cfg.att).map(([k,v])=>`${k}国${v==='hos'?'敵対的':'友好的'}`).join('・')+'（CPUの場合）':''}</p>${seats}
+ $('#lbIn').innerHTML=`<p>合言葉：<b>${esc(ON.word)}</b></p><p class="note">${pairs}／${cfg.rounds}ラウンド／制限時間${cfg.timer?'あり':'なし'}／CPU：${['やさしい','ふつう','つよい','超つよい','最強','神'][cfg.lv]}${cfg.att&&Object.keys(cfg.att).length?'／態度：'+Object.entries(cfg.att).map(([k,v])=>`${k}国${v==='hos'?'敵対的':'友好的'}`).join('・')+'（CPUの場合）':''}</p>${seats}
   <p class="note">${host?'参加者がそろったら「この顔ぶれで開始」を押してください。':ON.me?'部屋を作った人が開始するのを待っています。':'担当する国を選んでください。'}</p>`;
  $('#lbAct').innerHTML=host?'<button id="lbClose">部屋を閉じる</button><button class="go" id="lbStart">この顔ぶれで開始</button>':'<button id="lbLeave">退出</button>'}
 function hostJoins(j){if(!ON||!ON.meta||ON.meta.status!=='lobby')return;const ids=idsOf(ON.meta.cfg),taken=Object.values(ON.seats);
@@ -627,7 +650,7 @@ function renderBar(){const v=view(),s=aSide(),ph=S.over?'終了':busy?'処理中
   const ids=Object.values(P.ac).filter(a=>a&&a.k==='re'&&a.pid!=null).map(a=>a.pid);if(new Set(ids).size<ids.length)w+=' <span class="warn">同じ駒を2盤で転生指定（両方失敗）</span>'}
  const act=S.ctrl?actBoards(S.ctrl).map(b=>b.name).join('・'):'';
  $('#barIn').innerHTML=`<span class="tn">ターン ${Math.min(S.turn,S.cfg.rounds*2)} / ${S.cfg.rounds*2}</span><span class="sd">${SN[s]}ターン</span><span class="ph">${ph}</span>
-  ${S.ctrl?`<span class="who">入力中：<b>${S.ctrl}国</b><span class="actb">（手番：${act}）</span></span>`:''}<span class="tm" id="tm"></span>${S.cs.some(c=>!c.human)?(ON?`<span class="note cpun">CPU：${['やさしい','ふつう','つよい','超つよい','最強'][S.cfg.lv]}</span>`:`<button class="lvc" id="bLv">CPU：${['やさしい','ふつう','つよい','超つよい','最強'][S.cfg.lv]}</button>`):''}${w}${onBar()}
+  ${S.ctrl?`<span class="who">入力中：<b>${S.ctrl}国</b><span class="actb">（手番：${act}）</span></span>`:''}<span class="tm" id="tm"></span>${S.cs.some(c=>!c.human)?(ON?`<span class="note cpun">CPU：${['やさしい','ふつう','つよい','超つよい','最強','神'][S.cfg.lv]}</span>`:`<button class="lvc" id="bLv">CPU：${['やさしい','ふつう','つよい','超つよい','最強','神'][S.cfg.lv]}</button>`):''}${w}${onBar()}
   <button id="bSub" ${!S.ctrl||busy||S.over?'disabled':''}>${S.phase==='move'?'移動を提出':'アクションを提出'}</button>
   <div class="stones">${S.cs.map(c=>`<span class="${c.id===v?'me':''}"><b>${cl(c.id)}</b> 霊石 ${c.st}</span>`).join('')}</div>`;drawTimer()}
 function boardHTML(b,o){const L=S.last[b.id],lm=L&&L.turn>=S.turn-1?L:null;
